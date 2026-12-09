@@ -67,6 +67,24 @@ if exist "AguaPanel (9).html" (
     copy /Y "AguaPanel (9).html" "index.html" >nul
 )
 
+where gh >nul 2>&1
+if not errorlevel 1 (
+    call :config_gh_helper
+    gh auth switch -u AppPasteleriavzla >nul 2>&1
+    if errorlevel 1 (
+        echo.
+        echo [SESION GITHUB] No hay sesion guardada para AppPasteleriavzla.
+        echo Se abrira tu navegador para iniciar sesion con AppPasteleriavzla...
+        echo.
+        gh auth login -h github.com -p https -s workflow -w
+        if errorlevel 1 (
+            echo [ERROR] No se completo el inicio de sesion en el navegador.
+            pause
+            exit /b 1
+        )
+    )
+)
+
 echo.
 echo Remoto: !ORIGIN_URL!
 echo Rama:   !BRANCH!
@@ -117,16 +135,37 @@ if not errorlevel 1 (
 echo [4/4] Subiendo cambios a GitHub (push)...
 git push -u origin "!BRANCH!"
 if errorlevel 1 (
+    where gh >nul 2>&1
+    if not errorlevel 1 (
+        echo.
+        echo [AVISO] Si falto permiso 'workflow' o elegiste otra cuenta, vuelve a autenticar en el navegador:
+        set /p REAUTH="Abrir navegador para iniciar sesion en GitHub ahora? (S/N): "
+        if /i "!REAUTH!"=="S" (
+            gh auth login -h github.com -p https -s workflow -w
+            if not errorlevel 1 (
+                git push -u origin "!BRANCH!"
+                if not errorlevel 1 goto :push_ok
+            )
+        )
+    )
     echo.
     echo [ERROR] No se pudo subir a GitHub.
-    echo Verifica tu sesion/token de GitHub o permisos del repositorio.
     pause
     exit /b 1
 )
 
+:push_ok
 echo.
 echo ============================================
 echo   LISTO: Cambios subidos a GitHub (!BRANCH!)
 echo ============================================
 pause
+exit /b 0
+
+:config_gh_helper
+setlocal disabledelayedexpansion
+git config --local --unset-all credential.helper >nul 2>&1
+git config --local --add credential.helper ""
+git config --local --add credential.helper "!gh auth git-credential"
+endlocal
 exit /b 0
