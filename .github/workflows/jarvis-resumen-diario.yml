@@ -1,0 +1,35 @@
+name: Jarvis - Resumen Diario e IA Aqua Vita
+
+on:
+  schedule:
+    # 23:15 UTC = 19:15 hora Bolivia (UTC-4) todos los días
+    - cron: '15 23 * * *'
+  workflow_dispatch:
+    inputs:
+      pregunta:
+        description: 'Pregunta opcional para Jarvis IA (dejar vacío para el resumen diario)'
+        required: false
+        type: string
+
+jobs:
+  resumen-diario:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Ejecutar Jarvis IA y enviar resumen
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY: ${{ secrets.groq }}
+          GROQ_MODEL: openai/gpt-oss-120b
+          JARVIS_PREGUNTA: ${{ github.event.inputs.pregunta }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/jarvis-resumen-diario.mjs
