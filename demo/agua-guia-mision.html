@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo · Jarvis Aqua Guía</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../agua-guia.css">
+<style>
+  :root{--primary:#0284c7;--primary-dark:#0369a1;--primary-light:#e0f2fe;--surface:#fff;--bg-body:#f8fafc;--border:#e2e8f0;--text-main:#0f172a;--text-muted:#64748b;--radius-md:14px;--shadow-sm:0 2px 8px rgba(15,23,42,.05);--shadow-md:0 10px 25px rgba(15,23,42,.08)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg-body);color:var(--text-main);padding-bottom:80px}
+  header{height:60px;background:linear-gradient(120deg,#0f172a,#0c4a6e);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:100}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:16px}
+  .logo-icon{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#38bdf8,#0284c7);display:grid;place-items:center;font-size:13px}
+  .head-right{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;color:#bae6fd}
+  .live{background:rgba(16,185,129,.15);color:#34d399;border-radius:99px;padding:5px 10px;display:flex;align-items:center;gap:6px}
+  .live i{font-size:6px}
+  .sidebar{position:fixed;left:0;top:60px;bottom:0;width:240px;background:#fff;border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:2px;z-index:90}
+  .nav-brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;border-bottom:1px solid var(--border);margin-bottom:10px;font-size:13px;font-weight:900}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:10px;color:var(--text-muted);font-size:11.5px;font-weight:700;cursor:pointer}
+  .nav-item i{width:17px;text-align:center;font-size:12px}
+  .nav-item.active{background:var(--primary-light);color:var(--primary-dark);font-weight:900}
+  main{margin-left:240px;padding:22px 28px;max-width:1120px}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .section-head h1{font-size:18px;font-weight:900}
+  .badge{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--primary-dark);background:var(--primary-light);padding:5px 8px;border-radius:99px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:var(--shadow-sm)}
+  .kpi small{font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+  .kpi strong{display:block;font-size:21px;font-weight:900;margin-top:6px;color:var(--primary-dark)}
+  .card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow-sm);margin-bottom:14px}
+  .card h2{font-size:13px;font-weight:900;color:var(--primary-dark);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  label{display:block;font-size:10px;font-weight:800;color:#475569;margin-bottom:5px}
+  input,select,textarea{width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;background:#f8fafc;font-family:inherit;font-size:12px;margin-bottom:11px}
+  .btn{border:0;border-radius:9px;padding:11px 14px;font-family:inherit;font-size:11.5px;font-weight:800;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .muted{font-size:10.5px;color:var(--text-muted);line-height:1.5}
+  .screen{display:none}
+  .screen.active{display:block}
+  .bottom-nav{display:none}
+  @media(min-width:768px){body{padding-bottom:0}}
+  @media(max-width:767px){
+    .sidebar{display:none}
+    main{margin-left:0;padding:14px}
+    .kpis{grid-template-columns:1fr 1fr}
+    .grid{grid-template-columns:1fr}
+    .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);padding:7px 4px;overflow-x:auto;z-index:999}
+    .bottom-nav .nav-item{flex:0 0 62px;flex-direction:column;gap:3px;font-size:8px;min-width:62px;padding:4px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-icon"><i class="fa-solid fa-droplet"></i></div>Aqua Vita</div>
+  <div class="head-right"><span class="live"><i class="fa-solid fa-circle"></i> En Vivo</span><span>Salomé · Propietario</span><i class="fa-solid fa-headset"></i></div>
+</header>
+
+<aside class="sidebar">
+  <div class="nav-brand"><div class="logo-icon"><i class="fa-solid fa-droplet"></i></div>Aqua Vita</div>
+  <div class="nav-item active" onclick="switchScreen('inicio',this)"><i class="fa-solid fa-house"></i>Inicio</div>
+  <div class="nav-item" onclick="switchScreen('productos',this)"><i class="fa-solid fa-boxes-stacked"></i>Productos</div>
+  <div class="nav-item" onclick="switchScreen('clientes',this)"><i class="fa-solid fa-users"></i>Clientes</div>
+  <div class="nav-item" onclick="switchScreen('pedidos',this)"><i class="fa-solid fa-clipboard-list"></i>Pedidos</div>
+  <div class="nav-item" onclick="switchScreen('rutas',this)"><i class="fa-solid fa-route"></i>Rutas</div>
+  <div class="nav-item" onclick="switchScreen('fabrica',this)"><i class="fa-solid fa-industry"></i>Fábrica</div>
+  <div class="nav-item" onclick="switchScreen('flota',this)"><i class="fa-solid fa-truck-fast"></i>Flota</div>
+  <div class="nav-item" onclick="switchScreen('reportes',this)"><i class="fa-solid fa-chart-bar"></i>Reportes</div>
+  <div class="nav-item" onclick="switchScreen('finanzas',this)"><i class="fa-solid fa-wallet"></i>Finanzas</div>
+</aside>
+
+<main>
+  <div id="screen-inicio" class="screen active">
+    <div class="section-head"><h1><i class="fa-solid fa-chart-pie" style="color:var(--primary)"></i> Balance de Hoy</h1><span class="badge">Hoy</span></div>
+    <div class="kpis">
+      <div class="kpi"><small>Ingresos del día</small><strong>Bs. 2.480</strong></div>
+      <div class="kpi"><small>En ruta</small><strong>3</strong></div>
+      <div class="kpi"><small>Stock bajo</small><strong>2</strong></div>
+    </div>
+    <div class="card"><h2><i class="fa-solid fa-chart-column"></i> Ventas de la semana</h2>
+      <div style="display:flex;align-items:flex-end;gap:12px;height:120px;padding:8px 4px">
+        <div style="flex:1;background:#e0f2fe;height:40%;border-radius:8px 8px 3px 3px"></div><div style="flex:1;background:#bae6fd;height:65%;border-radius:8px 8px 3px 3px"></div><div style="flex:1;background:#7dd3fc;height:52%;border-radius:8px 8px 3px 3px"></div><div style="flex:1;background:#38bdf8;height:82%;border-radius:8px 8px 3px 3px"></div><div style="flex:1;background:#0ea5e9;height:68%;border-radius:8px 8px 3px 3px"></div><div style="flex:1;background:#0284c7;height:96%;border-radius:8px 8px 3px 3px"></div>
+      </div>
+    </div>
+    <div class="card"><h2><i class="fa-solid fa-triangle-exclamation" style="color:#f59e0b"></i> Alertas de stock</h2><p class="muted">Botellón 20L: 2 unidades (mínimo 5). Bidón 10L: 4 unidades.</p></div>
+  </div>
+
+  <div id="screen-productos" class="screen"><div class="section-head"><h1>Productos</h1><span class="badge">Catálogo</span></div><div class="card"><h2><i class="fa-solid fa-box"></i> Catálogo de productos</h2><p class="muted">Botellón 20L · Bs. 12 · Mayorista Bs. 10</p></div></div>
+  <div id="screen-clientes" class="screen">
+    <div class="section-head"><h1><i class="fa-solid fa-users" style="color:var(--primary)"></i> Clientes</h1><span class="badge">Directorio</span></div>
+    <div class="grid">
+      <div class="card"><h2 class="form-title"><i class="fa-solid fa-user-plus"></i> Registrar Nuevo Cliente</h2>
+        <form id="form-cliente" onsubmit="event.preventDefault()">
+          <label>Nombre / Razón Social *</label><input id="cli-nombre" placeholder="Ej: Tienda Doña Rosa">
+          <label>Tipo de Cliente *</label><select id="cli-tipo-cliente"><option>Minorista (precio normal)</option><option>Mayorista (precio al por mayor)</option></select>
+          <label>Teléfono</label><input id="cli-telefono" placeholder="Ej: 70012345">
+          <label>Día de visita</label><select id="cli-dia"><option>Lunes</option><option>Martes</option></select>
+          <label>Ruta</label><select id="cli-ruta"><option>Ruta Norte</option></select>
+          <button class="btn" type="submit"><i class="fa-solid fa-save"></i> Guardar Cliente</button>
+        </form>
+      </div>
+      <div class="card"><h2><i class="fa-solid fa-address-book"></i> Directorio</h2><input id="buscar-cliente" placeholder="🔍 Buscar por nombre o teléfono..."><div style="display:flex;flex-direction:column;gap:8px"><div style="padding:10px;border:1px solid var(--border);border-radius:10px"><strong style="font-size:11px">Tienda Doña Rosa</strong><p class="muted">Saldo: Bs. 120 · 3 envases</p></div><div style="padding:10px;border:1px solid var(--border);border-radius:10px"><strong style="font-size:11px">Minimarket El Sol</strong><p class="muted">Saldo: Bs. 45 · 1 envase</p></div></div></div>
+    </div>
+  </div>
+  <div id="screen-pedidos" class="screen"><div class="section-head"><h1>Pedidos</h1></div><div class="card"><h2><i class="fa-solid fa-clipboard-list"></i> Nuevo Pedido</h2><p class="muted">Preventa del día.</p></div></div>
+  <div id="screen-rutas" class="screen"><div class="section-head"><h1>Rutas</h1></div></div>
+  <div id="screen-fabrica" class="screen"><div class="section-head"><h1>Fábrica</h1></div></div>
+  <div id="screen-flota" class="screen"><div class="section-head"><h1>Flota</h1></div><div class="card"><h2><i class="fa-solid fa-truck-fast"></i> Despachar Unidad</h2><label>Chofer *</label><select id="flota-chofer-select"><option>Juan Pérez</option></select><label>Nombre de la Ruta / Zona *</label><input id="flota-ruta" placeholder="Ej: Ruta Norte"><button class="btn" id="btn-submit-flota" type="button"><i class="fa-solid fa-paper-plane"></i> Iniciar Ruta</button></div></div>
+  <div id="screen-reportes" class="screen"><div class="section-head"><h1>Reportes</h1></div><section class="card" id="aqHistorical"><h2>Reportes históricos</h2><p class="muted">Período · Semana</p></section></div>
+  <div id="screen-finanzas" class="screen"><div class="section-head"><h1>Finanzas</h1></div></div>
+</main>
+
+<nav class="bottom-nav">
+  <div class="nav-item active" onclick="switchScreen('inicio',this)"><i class="fa-solid fa-house"></i>Inicio</div>
+  <div class="nav-item" onclick="switchScreen('productos',this)"><i class="fa-solid fa-boxes-stacked"></i>Productos</div>
+  <div class="nav-item" onclick="switchScreen('clientes',this)"><i class="fa-solid fa-users"></i>Clientes</div>
+  <div class="nav-item" onclick="switchScreen('pedidos',this)"><i class="fa-solid fa-clipboard-list"></i>Pedidos</div>
+  <div class="nav-item" onclick="switchScreen('rutas',this)"><i class="fa-solid fa-route"></i>Rutas</div>
+  <div class="nav-item" onclick="switchScreen('flota',this)"><i class="fa-solid fa-truck-fast"></i>Flota</div>
+  <div class="nav-item" onclick="switchScreen('reportes',this)"><i class="fa-solid fa-chart-bar"></i>Reportes</div>
+</nav>
+
+<div id="aqGate" style="display:none"></div>
+
+<script>
+  window.aqProfile = { activo: true, rol: 'propietario', nombre: 'Salomé', usuario: 'salome' };
+  window.aqEnforced = true;
+  window.aqCan = () => true;
+  window.aqScreens = { inicio: 'dashboard.ver', productos: 'productos.ver', clientes: 'clientes.ver', pedidos: 'pedidos.ver', rutas: 'rutas.ver', fabrica: 'inventario.ver', flota: 'flota.ver', reportes: 'dashboard.estadisticas', finanzas: 'contabilidad.ver' };
+  window.fmtBs = n => `Bs. ${Number(n || 0).toFixed(2)}`;
+  window.switchScreen = async (nombre, nav) => {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const destino = document.getElementById('screen-' + nombre);
+    if (destino) destino.classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if (nav) nav.classList.add('active');
+    return true;
+  };
+  window.supabaseClient = {
+    functions: {
+      invoke: async (nombre, opciones) => {
+        const body = opciones?.body || {};
+        if (body.action === 'health') return { data: { success: true, ok: true, keyConfigured: true, model: 'openai/gpt-oss-120b', keySource: 'agua-ia' } };
+        if (body.action === 'ping') return { data: { success: true, ok: true, model: 'openai/gpt-oss-120b', latencyMs: 384, sample: 'OK' } };
+        return { data: { success: true, reply: 'Claro, te acompaño paso a paso. Toca el botón que te resalto.', intent: 'guia', missionId: 'cliente', screen: 'clientes', suggestions: [] } };
+      }
+    },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
+    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) }
+  };
+  window.iniciarTutorial = () => {};
+  window.cerrarTutorial = () => {};
+</script>
+<script src="../agua-guia.js"></script>
+<script>
+  const modo = /mision/i.test(location.pathname) ? 'mision' : 'panel';
+  setTimeout(() => {
+    if (modo === 'mision') {
+      aqGuiaMision('cliente');
+    } else {
+      aqGuiaAbrir();
+      requestAnimationFrame(() => {
+        const panel = document.getElementById('aqgPanel');
+        if (panel) {
+          panel.style.transition = 'none';
+          panel.style.opacity = '1';
+          panel.style.transform = 'none';
+        }
+      });
+    }
+  }, 650);
+</script>
+</body>
+</html>

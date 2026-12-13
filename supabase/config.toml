@@ -1,0 +1,8 @@
+# Configuración local de Supabase para AquaPanel.
+# El deploy real usa: supabase functions deploy agua-ia --project-ref <ref> --use-api
+project_id = "aquapanel"
+
+[functions.agua-ia]
+# La puerta de Supabase exige un JWT válido (la anon key o la sesión del usuario).
+# No lo pongas en false: la función es pública para el panel, pero no anónima.
+verify_jwt = true

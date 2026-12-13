@@ -1,0 +1,62 @@
+name: Desplegar Edge Function agua-ia
+
+on:
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: 'Motivo del deploy (opcional)'
+        required: false
+        type: string
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Comprobar SUPABASE_ACCESS_TOKEN
+        id: token
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::Falta el secreto SUPABASE_ACCESS_TOKEN. Agrégalo en Settings → Secrets and variables → Actions."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Desplegar agua-ia
+        if: steps.token.outputs.ok == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase functions deploy agua-ia --project-ref wzixsohxprcobfsmiksf --use-api
+
+      - name: Esperar propagación del deploy
+        if: steps.token.outputs.ok == 'true'
+        run: sleep 6
+
+      - name: Probar health, ping y chat
+        if: steps.token.outputs.ok == 'true'
+        run: node scripts/probar-agua-ia.mjs
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### agua-ia"
+            if [ "${{ steps.token.outputs.ok }}" = "true" ]; then
+              echo "Deploy ejecutado. Revisa el paso de prueba y los logs de Supabase."
+            else
+              echo "No se desplegó: agrega el secreto **SUPABASE_ACCESS_TOKEN** y vuelve a ejecutar este workflow."
+              echo ""
+              echo "El secreto \`agua-ia\` con la API key de Groq se configura en Supabase → Edge Functions → Secrets."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
