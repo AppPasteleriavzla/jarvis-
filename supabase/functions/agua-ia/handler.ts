@@ -45,7 +45,7 @@ export const PANTALLAS: Record<string, { etiqueta: string; descripcion: string }
   mapa: { etiqueta: 'Mapa', descripcion: 'Ubicación GPS en tiempo real de las unidades en ruta.' },
   entregas: { etiqueta: 'Entregas', descripcion: 'Historial de entregas por fecha, métodos de pago, envases y exportación.' },
   prestamos: { etiqueta: 'Préstamos', descripcion: 'Botellones y bebederos prestados a clientes, aprobaciones, devoluciones y contabilidad.' },
-  botellones: { etiqueta: 'Botellones', descripcion: 'Kardex de botellones vacíos por chofer: saldo, ventas, devoluciones a planta, ajustes y pérdidas.' },
+  botellones: { etiqueta: 'Botellones', descripcion: 'Kardex de botellones vacíos y rechazados por chofer: saldo, ventas, devoluciones a planta, rechazados, ajustes y pérdidas.' },
   reportes: { etiqueta: 'Reportes', descripcion: 'Reportes históricos, ventas por camioneta/chofer, top productos, cobranza y exportación PDF/Excel.' },
   finanzas: { etiqueta: 'Finanzas', descripcion: 'Efectivo en caja, ganancia neta, comisiones, precios del agua y movimientos de caja (ingresos/egresos).' },
   gastos: { etiqueta: 'Gastos', descripcion: 'Gastos registrados por choferes y egresos manuales, filtrados por día, 7 días, 30 días o todo.' },

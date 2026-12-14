@@ -88,8 +88,8 @@
     },
     botellones: {
       label: 'Botellones', icono: 'fa-bottle-water', perm: 'botellones.ver',
-      desc: 'Saldo de botellones vacíos en poder de cada chofer, con el detalle de ventas, devoluciones, ajustes y pérdidas.',
-      tips: ['Los vacíos de cada venta se registran solos.', 'Usa Registrar movimiento para devoluciones a planta, ajustes o pérdidas.', 'El saldo por chofer debe coincidir con el conteo físico al cerrar ruta.'],
+      desc: 'Saldo de botellones vacíos y botellones rechazados por cada chofer, con el detalle de ventas, devoluciones, rechazados, ajustes y pérdidas.',
+      tips: ['Los vacíos de cada venta y los botellones rechazados por el chofer se registran solos.', 'Usa Registrar movimiento para devoluciones a planta, rechazados, ajustes o pérdidas.', 'El saldo por chofer debe coincidir con el conteo físico al cerrar ruta.'],
       mision: null,
     },
     reportes: {
@@ -286,7 +286,7 @@
     mapa: ['mapa', 'gps', 'ubicacion', 'ubicación'],
     entregas: ['entregas', 'entrega', 'historial'],
     prestamos: ['prestamos', 'préstamos', 'prestamo', 'préstamo'],
-    botellones: ['botellones', 'botellon', 'botellón', 'vacios', 'vacíos', 'envases'],
+    botellones: ['botellones', 'botellon', 'botellón', 'vacios', 'vacíos', 'envases', 'rechazados', 'rechazado'],
     reportes: ['reportes', 'reporte', 'estadisticas', 'estadísticas'],
     finanzas: ['finanzas', 'caja', 'ganancia', 'efectivo'],
     gastos: ['gastos', 'gasto', 'egresos'],

@@ -1567,7 +1567,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
         </div>
         <div class="info-block">
             <i class="fa-solid fa-circle-info"></i>
-            Los vacíos recogidos en cada venta se registran automáticamente. Aquí ves el saldo por chofer y registras devoluciones a planta, ajustes, pérdidas o inventario inicial. Es independiente del stock de fábrica y de los préstamos de equipos a clientes.
+            Los vacíos recogidos en cada venta y los <strong>botellones rechazados</strong> registrados por cada chofer aparecen automáticamente aquí. También puedes registrar devoluciones a planta, ajustes, pérdidas, rechazados o inventario inicial. Es independiente del stock de fábrica y de los préstamos de equipos a clientes.
         </div>
 
         <div class="kpi-grid" style="margin-bottom: 14px;">
@@ -1587,6 +1587,11 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 <div class="kpi-trend"><i class="fa-solid fa-industry"></i> En el periodo</div>
             </div>
             <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-title">Botellones rechazados</span><div class="kpi-icon-wrapper" style="background:#ffe4e6;color:#be123c;"><i class="fa-solid fa-ban"></i></div></div>
+                <div class="kpi-value" id="bot-kpi-rechazados" style="color:#be123c;">0</div>
+                <div class="kpi-trend" style="color:#be123c;background:#ffe4e6;"><i class="fa-solid fa-triangle-exclamation"></i> En el periodo</div>
+            </div>
+            <div class="kpi-card">
                 <div class="kpi-top"><span class="kpi-title">Pérdidas / ajustes</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-sliders"></i></div></div>
                 <div class="kpi-value" id="bot-kpi-ajustes">0</div>
                 <div class="kpi-trend" id="bot-kpi-ajustes-sub"><i class="fa-solid fa-triangle-exclamation"></i> Neto del periodo</div>
@@ -1600,8 +1605,8 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>Chofer</th><th>Flota / ruta</th><th>Recibidos</th><th>Devueltos</th><th>Ajustes</th><th>Pérdidas</th><th>Saldo actual</th><th>Último mov.</th><th></th></tr></thead>
-                    <tbody id="botellones-choferes-tbody"><tr><td colspan="9" class="loading-text">Cargando...</td></tr></tbody>
+                    <thead><tr><th>Chofer</th><th>Flota / ruta</th><th>Recibidos</th><th>Devueltos</th><th>Rechazados</th><th>Ajustes</th><th>Pérdidas</th><th>Saldo actual</th><th>Último mov.</th><th></th></tr></thead>
+                    <tbody id="botellones-choferes-tbody"><tr><td colspan="10" class="loading-text">Cargando...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -1616,6 +1621,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                     <option value="">Todos</option>
                     <option value="Venta">Ventas</option>
                     <option value="Devolucion">Devoluciones</option>
+                    <option value="Rechazado">Rechazados</option>
                     <option value="Ajuste">Ajustes</option>
                     <option value="Perdida">Pérdidas</option>
                     <option value="Inventario inicial">Inventario inicial</option>
@@ -2323,6 +2329,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             <div style="display:flex; gap:8px;">
                 <div class="input-group" style="flex:1;"><label>Tipo *</label><select id="bot-tipo" required>
                     <option value="Devolucion">Devolución a planta</option>
+                    <option value="Rechazado">Botellón rechazado</option>
                     <option value="Ajuste">Ajuste / corrección</option>
                     <option value="Perdida">Pérdida / roto</option>
                     <option value="Inventario inicial">Inventario inicial</option>
@@ -2330,6 +2337,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 <div class="input-group" style="flex:1;"><label>Movimiento *</label><select id="bot-direccion" required>
                     <option value="Entrada">Entrada (suma)</option>
                     <option value="Salida">Salida (resta)</option>
+                    <option value="Rechazo">Rechazo (registro aparte)</option>
                 </select></div>
             </div>
             <div style="display:flex; gap:8px;">
@@ -7753,6 +7761,9 @@ function suscribirRealtime() {
             if (document.getElementById('screen-gastos').classList.contains('active')) fetchGastosAdmin();
             if (document.getElementById('screen-finanzas').classList.contains('active')) fetchCaja();
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'botellones_movimientos' }, () => {
+            if (document.getElementById('screen-botellones')?.classList.contains('active')) cargarBotellonesAdmin();
+        })
         .subscribe();
 }
 
@@ -7779,6 +7790,7 @@ function botellonTipoInfo(tipo) {
     const mapa = {
         Venta: { label: 'Venta', icon: 'fa-cart-shopping', color: '#0369a1', bg: '#e0f2fe' },
         Devolucion: { label: 'Devolución', icon: 'fa-arrow-up', color: '#047857', bg: '#dcfce7' },
+        Rechazado: { label: 'Rechazado', icon: 'fa-ban', color: '#be123c', bg: '#ffe4e6' },
         Ajuste: { label: 'Ajuste', icon: 'fa-sliders', color: '#b45309', bg: '#fef3c7' },
         Perdida: { label: 'Pérdida', icon: 'fa-triangle-exclamation', color: '#b91c1c', bg: '#fee2e2' },
         'Inventario inicial': { label: 'Inventario inicial', icon: 'fa-boxes-stacked', color: '#6d28d9', bg: '#ede9fe' }
@@ -7820,7 +7832,7 @@ async function cargarBotellonesAdmin() {
     const btnRegistrar = document.getElementById('bot-btn-registrar');
     if (btnRegistrar) btnRegistrar.style.display = aqCan('botellones.registrar') ? '' : 'none';
 
-    tbodyChoferes.innerHTML = '<tr><td colspan="9" class="loading-text">Cargando...</td></tr>';
+    tbodyChoferes.innerHTML = '<tr><td colspan="10" class="loading-text">Cargando...</td></tr>';
     tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">Cargando...</td></tr>';
     const totalEl = document.getElementById('botellones-total');
     if (totalEl) totalEl.textContent = 'Consultando movimientos...';
@@ -7847,7 +7859,7 @@ async function cargarBotellonesAdmin() {
         const ayuda = faltaMigracion
             ? '<br><small>Ejecuta <strong>botellones_chofer.sql</strong> en el SQL Editor de Supabase y vuelve a intentar.</small>'
             : '';
-        tbodyChoferes.innerHTML = `<tr><td colspan="9" class="loading-text">No se pudo cargar: ${esc(mensaje)}${ayuda}</td></tr>`;
+        tbodyChoferes.innerHTML = `<tr><td colspan="10" class="loading-text">No se pudo cargar: ${esc(mensaje)}${ayuda}</td></tr>`;
         tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">—</td></tr>';
         if (totalEl) totalEl.textContent = '';
         console.error('Error cargando botellones:', e);
@@ -7858,11 +7870,13 @@ function renderBotellonesAdmin() {
     const resumen = botellonesAdminData.resumen || {};
     const saldo = Number(resumen.saldo_total || 0);
     const perdidos = Number(resumen.perdidos_periodo || 0);
+    const rechazados = Number(resumen.rechazados_periodo || 0);
     const ajustes = Number(resumen.ajustes_periodo || 0);
 
     botellonSetText('bot-kpi-saldo', saldo);
     botellonSetText('bot-kpi-recibidos', Number(resumen.recibidos_periodo || 0));
     botellonSetText('bot-kpi-devueltos', Number(resumen.devueltos_periodo || 0));
+    botellonSetText('bot-kpi-rechazados', rechazados);
     botellonSetText('bot-kpi-ajustes', (perdidos || ajustes) ? `${perdidos} / ${ajustes > 0 ? '+' : ''}${ajustes}` : '0');
 
     const badge = document.getElementById('botellones-badge');
@@ -7872,16 +7886,21 @@ function renderBotellonesAdmin() {
     if (tbodyChoferes) {
         const filas = botellonesAdminData.choferes || [];
         if (!filas.length) {
-            tbodyChoferes.innerHTML = '<tr><td colspan="9" class="loading-text">No hay choferes registrados.</td></tr>';
+            tbodyChoferes.innerHTML = '<tr><td colspan="10" class="loading-text">No hay choferes registrados.</td></tr>';
         } else {
             tbodyChoferes.innerHTML = filas.map(c => {
                 const ultimo = c.ultimo_movimiento ? formatDate(c.ultimo_movimiento) : '—';
                 const flota = c.flota_nombre ? esc(c.flota_nombre) : '<span style="color:var(--text-muted);">Sin flota</span>';
+                const rech = Number(c.vacios_rechazados || 0);
+                const rechHtml = rech > 0
+                    ? `<span style="display:inline-block;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;font-weight:800;color:#be123c;background:#ffe4e6;">${rech}</span>`
+                    : '0';
                 return `<tr>
                     <td><strong>${esc(c.nombre || '—')}</strong><br><small style="color:var(--text-muted);">${esc(c.codigo || '')}</small></td>
                     <td>${flota}</td>
                     <td>${Number(c.vacios_recibidos || 0)}</td>
                     <td>${Number(c.vacios_devueltos || 0)}</td>
+                    <td>${rechHtml}</td>
                     <td>${Number(c.ajustes || 0) > 0 ? '+' : ''}${Number(c.ajustes || 0)}</td>
                     <td>${Number(c.vacios_perdidos || 0)}</td>
                     <td>${botellonSaldoBadge(c.saldo_vacios)}</td>
@@ -7910,9 +7929,16 @@ function renderBotellonesAdmin() {
             tbodyMovs.innerHTML = filas.map(m => {
                 const info = botellonTipoInfo(m.tipo);
                 const cantidad = Number(m.cantidad || 0);
-                const firmada = Number(m.cantidad_firmada ?? (m.direccion === 'Entrada' ? cantidad : -cantidad));
+                const esRechazo = m.tipo === 'Rechazado' || m.direccion === 'Rechazo';
+                const firmada = esRechazo ? 0 : Number(m.cantidad_firmada ?? (m.direccion === 'Entrada' ? cantidad : -cantidad));
                 const signo = firmada > 0 ? '+' : '';
-                const color = firmada > 0 ? '#047857' : '#b91c1c';
+                const color = esRechazo ? '#be123c' : (firmada > 0 ? '#047857' : '#b91c1c');
+                const cantTexto = esRechazo ? `${cantidad} rech.` : `${signo}${firmada}`;
+                const dirTexto = esRechazo ? 'Rechazo' : (m.direccion === 'Entrada' ? 'Entrada' : 'Salida');
+                const cliente = m.entrega_cliente || m.cliente_nombre || '';
+                const motivoHtml = esRechazo && cliente
+                    ? `<strong>${esc(cliente)}</strong>${m.motivo ? ` — ${esc(m.motivo)}` : ''}`
+                    : esc(m.motivo || cliente || '—');
                 const anular = m.origen !== 'Venta' && aqCan('botellones.registrar')
                     ? `<button type="button" class="btn-outline" style="padding:5px 8px;color:#b91c1c;border-color:#fecaca;" title="Anular movimiento" onclick="anularMovimientoBotellon('${esc(m.id)}')"><i class="fa-solid fa-ban"></i></button>`
                     : '';
@@ -7920,9 +7946,9 @@ function renderBotellonesAdmin() {
                     <td>${botellonFechaISO(m.fecha)}</td>
                     <td><strong>${esc(m.chofer_nombre || '—')}</strong><br><small style="color:var(--text-muted);">${esc(m.flota_nombre || 'Sin flota')}</small></td>
                     <td>${botellonBadge(m.tipo)}</td>
-                    <td><span style="color:${info.color};font-weight:700;"><i class="fa-solid ${info.icon}"></i> ${m.direccion === 'Entrada' ? 'Entrada' : 'Salida'}</span></td>
-                    <td><strong style="color:${color};">${signo}${firmada}</strong></td>
-                    <td>${esc(m.motivo || m.entrega_cliente || '—')}</td>
+                    <td><span style="color:${info.color};font-weight:700;"><i class="fa-solid ${info.icon}"></i> ${dirTexto}</span></td>
+                    <td><strong style="color:${color};">${cantTexto}</strong></td>
+                    <td>${motivoHtml}</td>
                     <td>${esc(m.registrado_por || '—')}</td>
                     <td>${anular}</td>
                 </tr>`;
@@ -7985,13 +8011,19 @@ function actualizarInfoBotellon() {
 
     const dir = document.getElementById('bot-direccion');
     if (dir) {
+        const optRech = dir.querySelector('option[value="Rechazo"]');
+        if (optRech) optRech.disabled = tipo !== 'Rechazado';
         if (tipo === 'Devolucion' || tipo === 'Perdida') {
             dir.value = 'Salida';
             dir.disabled = true;
         } else if (tipo === 'Inventario inicial') {
             dir.value = 'Entrada';
             dir.disabled = true;
+        } else if (tipo === 'Rechazado') {
+            dir.value = 'Rechazo';
+            dir.disabled = true;
         } else {
+            if (dir.value === 'Rechazo') dir.value = 'Entrada';
             dir.disabled = false;
         }
     }
@@ -8003,7 +8035,10 @@ function actualizarInfoBotellon() {
     if (tipo === 'Devolucion' || tipo === 'Perdida') {
         texto += ' Solo puedes sacar hasta el saldo disponible.';
     }
-    if (tipo === 'Ajuste' && direccion === 'Salida') {
+    if (tipo === 'Rechazado') {
+        texto += ' Los botellones rechazados requieren motivo y se contabilizan aparte sin alterar el saldo de vacíos buenos.';
+    }
+    if (tipo === 'Ajuste' && (dir?.value || direccion) === 'Salida') {
         texto += ' Un ajuste negativo requiere motivo y puede dejar el saldo en negativo si corriges datos históricos.';
     }
     if (tipo === 'Inventario inicial') {
@@ -8059,7 +8094,7 @@ async function guardarMovimientoBotellon(event) {
     if (!choferId) return alert('Selecciona un chofer.');
     if (!Number.isFinite(cantidad) || cantidad <= 0) return alert('Ingresa una cantidad válida.');
     if (!fecha) return alert('Selecciona la fecha.');
-    if (tipo === 'Ajuste' && !motivo) return alert('El ajuste requiere un motivo.');
+    if ((tipo === 'Ajuste' || tipo === 'Rechazado') && !motivo) return alert(tipo === 'Rechazado' ? 'Indica el motivo del botellón rechazado.' : 'El ajuste requiere un motivo.');
 
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
@@ -8133,12 +8168,12 @@ async function aqRpc(n,p={}){const {data,error}=await supabaseClient.rpc(n,p);if
 async function aqEdge(body){const {data,error}=await supabaseClient.functions.invoke('aquapanel-usuarios',{body});if(error||!data?.success)throw new Error(data?.error||error?.message||'Error del servidor');return data;}
 const aqScreens={inicio:'dashboard.ver',productos:'productos.ver',clientes:'clientes.ver',pedidos:'pedidos.ver',solicitudes:'solicitudes.ver',rutas:'rutas.ver',fabrica:'inventario.ver',flota:'flota.ver',mapa:'flota.gps',entregas:'ventas.ver',prestamos:'prestamos.ver',botellones:'botellones.ver',reportes:'dashboard.estadisticas',finanzas:'contabilidad.ver',gastos:'caja.ver',cajachica:'caja_chica.ver'};
 let aqEnforced=false;
-function aqCan(code){return aqProfile?.rol==='propietario'||aqProfile?.permisos?.[code]===true;}
+function aqCan(code){if(aqProfile?.rol==='propietario')return true;if(code==='botellones.ver'&&aqProfile?.activo!==false&&aqProfile?.rol==='administrador')return true;return aqProfile?.permisos?.[code]===true;}
 function aqApplyNav(){document.querySelectorAll('.nav-item[onclick]').forEach(el=>{const m=el.getAttribute('onclick').match(/switchScreen\('([^']+)'/);if(m)el.hidden=!aqCan(aqScreens[m[1]]);});aq('aqManage').hidden=aqProfile.rol!=='propietario';}
 async function aqStart(){const p=await aqRpc('rpc_aquapanel_estado_sesion');if(!p.success||!p.activo||!['propietario','administrador'].includes(p.rol))throw Error('Cuenta administrativa no autorizada');aqProfile=p;aqEnforced=await aqRpc('fn_aquapanel_seguridad_activa')===true;aqApplyNav();aq('aqWho').textContent=p.rol==='propietario'?'Propietario':'Administrador';aq('aqWho').title=p.nombre;await aqRpc('rpc_aquapanel_registrar_acceso');aq('aqGate').style.display='none';aq('aqTools').hidden=false;aq('aqBioCard').hidden=false;if(p.rol==='administrador'&&!aqEnforced){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const msg=document.createElement('div');msg.id='aqPreview';msg.style.cssText='background:white;padding:24px;border:1px solid #0284c7;border-radius:12px;color:#123';msg.textContent='Vista previa de permisos. Operaciones bloqueadas hasta la activación segura del servidor.';document.querySelector('main').prepend(msg);}}
 
 async function aqList(){aqCatalog=aqArray(await aqRpc('rpc_aquapanel_catalogo_permisos'),'permisos');const result=await aqRpc('rpc_aquapanel_listar_administradores');aqAdmins=aqArray(result,'administradores');aq('aqSelect').replaceChildren(new Option('Nuevo administrador',''));for(const u of aqAdmins)aq('aqSelect').add(new Option(u.nombre+' — '+u.usuario,u.id));aqFill();aqRender();}
-function aqFill(){const u=aqAdmins.find(x=>x.id===aq('aqSelect').value);aq('aqName').value=u?.nombre||'';aq('aqAlias').value=u?.usuario||'';aq('aqAlias').readOnly=!!u;aq('aqPassword').value='';aq('aqPassword').required=!u;aq('aqActive').checked=u?.activo??true;aq('aqPhoto').value='';aq('aqImage').hidden=true;if(u?.foto_url)supabaseClient.storage.from('aquapanel-perfiles').createSignedUrl(u.foto_url,60).then(({data})=>{if(data&&aq('aqSelect').value===u.id){aq('aqImage').src=data.signedUrl;aq('aqImage').hidden=false;}});aq('aqSave').textContent=u?'Guardar cambios':'Crear usuario administrador';const root=aq('aqPerms');root.replaceChildren();let group,prev;for(const p of aqCatalog){if(prev!==p.modulo){group=document.createElement('details');group.open=!prev;const legend=document.createElement('summary');legend.textContent=p.modulo;group.append(legend);root.append(group);prev=p.modulo;}const l=document.createElement('label');l.style.display='block';const i=document.createElement('input');i.type='checkbox';i.dataset.codigo=p.codigo;i.checked=!!u?.permisos?.[p.codigo];l.append(i,document.createTextNode(' '+p.nombre));group.append(l);}aqCount();}
+function aqFill(){const u=aqAdmins.find(x=>x.id===aq('aqSelect').value);aq('aqName').value=u?.nombre||'';aq('aqAlias').value=u?.usuario||'';aq('aqAlias').readOnly=!!u;aq('aqPassword').value='';aq('aqPassword').required=!u;aq('aqActive').checked=u?.activo??true;aq('aqPhoto').value='';aq('aqImage').hidden=true;if(u?.foto_url)supabaseClient.storage.from('aquapanel-perfiles').createSignedUrl(u.foto_url,60).then(({data})=>{if(data&&aq('aqSelect').value===u.id){aq('aqImage').src=data.signedUrl;aq('aqImage').hidden=false;}});aq('aqSave').textContent=u?'Guardar cambios':'Crear usuario administrador';const root=aq('aqPerms');root.replaceChildren();let group,prev;for(const p of aqCatalog){if(prev!==p.modulo){group=document.createElement('details');group.open=!prev;const legend=document.createElement('summary');legend.textContent=p.modulo;group.append(legend);root.append(group);prev=p.modulo;}const l=document.createElement('label');l.style.display='block';const i=document.createElement('input');i.type='checkbox';i.dataset.codigo=p.codigo;i.checked=u?(p.codigo==='botellones.ver'?(u.permisos?.[p.codigo]!==false):!!u?.permisos?.[p.codigo]):(p.codigo==='botellones.ver');l.append(i,document.createTextNode(' '+p.nombre));group.append(l);}aqCount();}
 function aqCount(){const all=[...aq('aqPerms').querySelectorAll('input')];aq('aqCount').textContent=`${all.filter(i=>i.checked).length} de ${all.length} permisos autorizados`; }
 const AQ_PERFIL_DESPACHADOR = [
     'flota.ver','flota.crear','flota.editar','flota.despachar','flota.recargar','flota.cerrar_ruta',
