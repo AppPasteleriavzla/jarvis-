@@ -88,8 +88,8 @@
     },
     botellones: {
       label: 'Botellones', icono: 'fa-bottle-water', perm: 'botellones.ver',
-      desc: 'Saldo de botellones vacíos y botellones rechazados por cada chofer, con el detalle de ventas, devoluciones, rechazados, ajustes y pérdidas.',
-      tips: ['Los vacíos de cada venta y los botellones rechazados por el chofer se registran solos.', 'Usa Registrar movimiento para devoluciones a planta, rechazados, ajustes o pérdidas.', 'El saldo por chofer debe coincidir con el conteo físico al cerrar ruta.'],
+      desc: 'Saldo de botellones vacíos, rechazados al recibir en fábrica/producción, devoluciones de rechazados y pendientes por rendir de cada chofer.',
+      tips: ['Los vacíos de cada venta se registran solos.', 'Los rechazos se registran al recibir en fábrica, al cerrar ruta o en Botellones.', 'Usa Devolución de botellones rechazados para descontar los que el chofer ya devolvió y ver cuántos quedan pendientes.'],
       mision: null,
     },
     reportes: {

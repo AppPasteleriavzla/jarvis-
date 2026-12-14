@@ -1161,6 +1161,20 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 <button class="btn-primary" id="btn-guardar-arqueo" style="background: var(--surface-subtle); color: var(--text-main); border: 1px solid var(--border);">
                     <i class="fa-solid fa-clipboard-check"></i> Arqueo Físico de Envases
                 </button>
+                <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span style="font-size:0.78rem; font-weight:800; color:#9f1239;"><i class="fa-solid fa-ban"></i> Control de rechazados al recibir</span>
+                        <span id="fab-rechazados-pendientes" style="font-size:0.72rem; font-weight:800; padding:3px 9px; border-radius:999px; background:#ffe4e6; color:#be123c;">0 pendiente(s)</span>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-outline" id="fab-btn-rechazo" style="flex:1; min-width:140px; border-color:#fda4af; color:#be123c; background:#fff1f2;" onclick="abrirModalBotellon({ tipo: 'Rechazado' })">
+                            <i class="fa-solid fa-ban"></i> Registrar rechazo
+                        </button>
+                        <button type="button" class="btn-outline" id="fab-btn-dev-rechazo" style="flex:1; min-width:140px; border-color:#86efac; color:#047857; background:#ecfdf5;" onclick="abrirModalBotellon({ tipo: 'Devolucion rechazado' })">
+                            <i class="fa-solid fa-rotate-left"></i> Devolver rechazados
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div class="form-card">
@@ -1567,7 +1581,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
         </div>
         <div class="info-block">
             <i class="fa-solid fa-circle-info"></i>
-            Los vacíos recogidos en cada venta y los <strong>botellones rechazados</strong> registrados por cada chofer aparecen automáticamente aquí. También puedes registrar devoluciones a planta, ajustes, pérdidas, rechazados o inventario inicial. Es independiente del stock de fábrica y de los préstamos de equipos a clientes.
+            Los vacíos recogidos en cada venta se registran automáticamente. Aquí controlas el saldo por chofer, los <strong>botellones rechazados al recibir en fábrica/producción</strong> y las <strong>devoluciones de rechazados</strong> (por ejemplo: 5 rechazados − 4 devueltos = 1 pendiente). Es independiente del stock de fábrica y de los préstamos de equipos a clientes.
         </div>
 
         <div class="kpi-grid" style="margin-bottom: 14px;">
@@ -1587,9 +1601,9 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 <div class="kpi-trend"><i class="fa-solid fa-industry"></i> En el periodo</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-top"><span class="kpi-title">Botellones rechazados</span><div class="kpi-icon-wrapper" style="background:#ffe4e6;color:#be123c;"><i class="fa-solid fa-ban"></i></div></div>
+                <div class="kpi-top"><span class="kpi-title">Rechazados pendientes</span><div class="kpi-icon-wrapper" style="background:#ffe4e6;color:#be123c;"><i class="fa-solid fa-ban"></i></div></div>
                 <div class="kpi-value" id="bot-kpi-rechazados" style="color:#be123c;">0</div>
-                <div class="kpi-trend" style="color:#be123c;background:#ffe4e6;"><i class="fa-solid fa-triangle-exclamation"></i> En el periodo</div>
+                <div class="kpi-trend" id="bot-kpi-rechazados-sub" style="color:#be123c;background:#ffe4e6;"><i class="fa-solid fa-triangle-exclamation"></i> 0 acumulados · 0 devueltos</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-top"><span class="kpi-title">Pérdidas / ajustes</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-sliders"></i></div></div>
@@ -1605,8 +1619,8 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>Chofer</th><th>Flota / ruta</th><th>Recibidos</th><th>Devueltos</th><th>Rechazados</th><th>Ajustes</th><th>Pérdidas</th><th>Saldo actual</th><th>Último mov.</th><th></th></tr></thead>
-                    <tbody id="botellones-choferes-tbody"><tr><td colspan="10" class="loading-text">Cargando...</td></tr></tbody>
+                    <thead><tr><th>Chofer</th><th>Flota / ruta</th><th>Recibidos</th><th>Devueltos</th><th>Rechazados</th><th>Dev. rechazados</th><th>Rech. pendientes</th><th>Ajustes</th><th>Pérdidas</th><th>Saldo actual</th><th>Último mov.</th><th></th></tr></thead>
+                    <tbody id="botellones-choferes-tbody"><tr><td colspan="12" class="loading-text">Cargando...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -1620,8 +1634,9 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 <label>Tipo<select id="bot-filtro-tipo">
                     <option value="">Todos</option>
                     <option value="Venta">Ventas</option>
-                    <option value="Devolucion">Devoluciones</option>
+                    <option value="Devolucion">Devoluciones a planta</option>
                     <option value="Rechazado">Rechazados</option>
+                    <option value="Devolucion rechazado">Devoluciones de rechazados</option>
                     <option value="Ajuste">Ajustes</option>
                     <option value="Perdida">Pérdidas</option>
                     <option value="Inventario inicial">Inventario inicial</option>
@@ -1926,10 +1941,46 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
         </div>
         <div id="cerrar-ruta-lista"><div class="loading-text">Calculando...</div></div>
         <div class="input-group" style="margin-top: 15px;">
-            <label>Botellones vacíos recuperados</label>
+            <label>Botellones vacíos recuperados (buen estado)</label>
             <input type="number" id="cerrar-ruta-vacios" value="0" min="0">
         </div>
         <div id="cerrar-ruta-vacios-info" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#e0f2fe; border-left:3px solid #0284c7; color:#0369a1; font-size:0.78rem;"></div>
+
+        <div style="margin-top:12px; padding:12px; border-radius:10px; background:#fff1f2; border:1px solid #fecdd3;">
+            <div style="font-size:0.78rem; font-weight:800; color:#9f1239; margin-bottom:8px;">
+                <i class="fa-solid fa-ban"></i> Control de rechazados al recibir en fábrica / producción
+            </div>
+            <div id="cerrar-ruta-rechazados-previos-info" style="display:none; margin-bottom:8px; padding:8px 10px; border-radius:8px; background:white; border:1px solid #fecdd3; color:#9f1239; font-size:0.76rem;"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <div class="input-group" style="flex:1; min-width:140px; margin-bottom:6px;">
+                    <label style="color:#9f1239;">Rechazados al recibir (hoy)</label>
+                    <input type="number" id="cerrar-ruta-rechazados" value="0" min="0" oninput="actualizarCerrarRutaRechazadosUI()">
+                </div>
+                <div class="input-group" id="cerrar-ruta-dev-rechazados-group" style="flex:1; min-width:140px; margin-bottom:6px; display:none;">
+                    <label style="color:#047857;">Dev. de rechazados previos</label>
+                    <input type="number" id="cerrar-ruta-dev-rechazados" value="0" min="0" oninput="actualizarCerrarRutaRechazadosUI()">
+                </div>
+            </div>
+            <div id="cerrar-ruta-rechazo-motivo-wrap" style="display:none; margin-top:6px;">
+                <div class="input-group" style="margin-bottom:6px;">
+                    <label style="color:#9f1239;">Motivo del rechazo *</label>
+                    <select id="cerrar-ruta-rechazo-motivo">
+                        <option value="Roto o fisurado">Roto o fisurado</option>
+                        <option value="Sucio o contaminado">Sucio o contaminado</option>
+                        <option value="Olor a químicos / combustible">Olor a químicos / combustible</option>
+                        <option value="Otra marca / no retornable">Otra marca / no retornable</option>
+                        <option value="Cuello o tapa dañada">Cuello o tapa dañada</option>
+                        <option value="Otro">Otro motivo</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label style="color:#9f1239;">Detalle adicional</label>
+                    <input type="text" id="cerrar-ruta-rechazo-nota" maxlength="160" placeholder="Ej. rechazados al recibir en planta">
+                </div>
+            </div>
+            <div id="cerrar-ruta-rechazados-preview" style="display:none; margin-top:8px; font-size:0.75rem; font-weight:700; color:#881337;"></div>
+        </div>
+
         <div id="cerrar-ruta-efectivo-info" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#dcfce7; border-left:3px solid #16a34a; color:#166534; font-size:0.78rem;"></div>
         <button class="btn-solid btn-solid-danger" onclick="confirmarCerrarRuta()"><i class="fa-solid fa-lock"></i> Confirmar Cierre</button>
     </div>
@@ -2328,23 +2379,25 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             <div class="input-group"><label>Flota (opcional)</label><select id="bot-flota"><option value="">— Sin flota —</option></select></div>
             <div style="display:flex; gap:8px;">
                 <div class="input-group" style="flex:1;"><label>Tipo *</label><select id="bot-tipo" required>
-                    <option value="Devolucion">Devolución a planta</option>
-                    <option value="Rechazado">Botellón rechazado</option>
+                    <option value="Devolucion">Devolución a planta (vacíos)</option>
+                    <option value="Rechazado">Botellón rechazado (fábrica / recepción)</option>
+                    <option value="Devolucion rechazado">Devolución de botellones rechazados</option>
                     <option value="Ajuste">Ajuste / corrección</option>
                     <option value="Perdida">Pérdida / roto</option>
                     <option value="Inventario inicial">Inventario inicial</option>
                 </select></div>
                 <div class="input-group" style="flex:1;"><label>Movimiento *</label><select id="bot-direccion" required>
-                    <option value="Entrada">Entrada (suma)</option>
-                    <option value="Salida">Salida (resta)</option>
-                    <option value="Rechazo">Rechazo (registro aparte)</option>
+                    <option value="Entrada">Entrada (suma vacíos)</option>
+                    <option value="Salida">Salida (resta vacíos)</option>
+                    <option value="Rechazo">Rechazo (+ pendientes)</option>
+                    <option value="Devolucion rechazo">Dev. rechazo (- pendientes)</option>
                 </select></div>
             </div>
             <div style="display:flex; gap:8px;">
                 <div class="input-group" style="flex:1;"><label>Cantidad *</label><input type="number" id="bot-cantidad" min="1" step="1" required></div>
                 <div class="input-group" style="flex:1;"><label>Fecha *</label><input type="date" id="bot-fecha" required></div>
             </div>
-            <div class="input-group"><label>Motivo / observación</label><textarea id="bot-motivo" rows="2" placeholder="Ej. devolución a planta, ajuste por conteo, pérdida..."></textarea></div>
+            <div class="input-group"><label>Motivo / observación</label><textarea id="bot-motivo" rows="2" placeholder="Ej. rechazado al recibir en fábrica por fisura, devolución de 4 rechazados..."></textarea></div>
             <div id="bot-form-info" class="info-block" style="display:none;"></div>
             <button type="submit" class="btn-primary" id="btn-guardar-botellon"><i class="fa-solid fa-floppy-disk"></i> Guardar movimiento</button>
         </form>
@@ -2430,6 +2483,7 @@ let carritoDespacho = [];
 let carritoRecarga = [];
 let cerrarRutaItems = [];
 let vaciosChoferActual = 0;
+let rechazadosPreviosChoferActual = 0;
 let cobranzaChoferActual = { Efectivo: 0, QR: 0, Transferencia: 0, Crédito: 0 };
 let stockFabricaLlenos = 0;
 let stockFabricaVacios = 0;
@@ -3246,6 +3300,31 @@ async function fetchEnvases() {
         document.getElementById('fab-llenos').innerText = stockFabricaLlenos;
         document.getElementById('fab-vacios').innerText = stockFabricaVacios;
     } catch (e) { console.error(e); }
+
+    const fabRechEl = document.getElementById('fab-rechazados-pendientes');
+    const btnRech = document.getElementById('fab-btn-rechazo');
+    const btnDev = document.getElementById('fab-btn-dev-rechazo');
+    const puedeRegistrar = aqCan('botellones.registrar');
+    if (btnRech) btnRech.style.display = puedeRegistrar ? '' : 'none';
+    if (btnDev) btnDev.style.display = puedeRegistrar ? '' : 'none';
+    if (fabRechEl && aqCan('botellones.ver')) {
+        try {
+            const { data: botData, error: botErr } = await supabaseClient.rpc('rpc_listar_botellones_chofer', {
+                p_desde: hoyISO(),
+                p_hasta: hoyISO(),
+                p_limite: 1,
+                p_offset: 0
+            });
+            if (!botErr && botData?.success) {
+                const pend = Number(botData.resumen?.rechazados_pendientes_total || 0);
+                fabRechEl.textContent = `${pend} pendiente${pend === 1 ? '' : 's'}`;
+                fabRechEl.style.background = pend > 0 ? '#ffe4e6' : '#dcfce7';
+                fabRechEl.style.color = pend > 0 ? '#be123c' : '#047857';
+            }
+        } catch (errRech) {
+            console.warn('No se pudo consultar rechazados pendientes en fábrica:', errRech?.message || errRech);
+        }
+    }
 }
 
 document.getElementById('btn-guardar-arqueo').addEventListener('click', async () => {
@@ -3775,6 +3854,14 @@ async function abrirCerrarRutaModal() {
     cerrarModal('fleetModal');
     document.getElementById('cerrar-ruta-lista').innerHTML = '<div class="loading-text">Calculando...</div>';
     document.getElementById('cerrar-ruta-vacios').value = '0';
+    const rechInput = document.getElementById('cerrar-ruta-rechazados');
+    const devRechInput = document.getElementById('cerrar-ruta-dev-rechazados');
+    const notaRechInput = document.getElementById('cerrar-ruta-rechazo-nota');
+    if (rechInput) rechInput.value = '0';
+    if (devRechInput) devRechInput.value = '0';
+    if (notaRechInput) notaRechInput.value = '';
+    const infoRechPrev = document.getElementById('cerrar-ruta-rechazados-previos-info');
+    if (infoRechPrev) { infoRechPrev.style.display = 'none'; infoRechPrev.innerHTML = ''; }
     const infoPeriodo = document.getElementById('cerrar-ruta-periodo-info');
     if (infoPeriodo) { infoPeriodo.style.display = 'none'; infoPeriodo.innerHTML = ''; }
     const infoVacios = document.getElementById('cerrar-ruta-vacios-info');
@@ -3784,12 +3871,40 @@ async function abrirCerrarRutaModal() {
     infoEfectivo.style.display = 'none';
     infoEfectivo.innerHTML = '';
     vaciosChoferActual = 0;
+    rechazadosPreviosChoferActual = 0;
     cobranzaChoferActual = { Efectivo: 0, QR: 0, Transferencia: 0, Crédito: 0 };
+    actualizarCerrarRutaRechazadosUI();
     document.getElementById('cerrarRutaModal').style.display = 'flex';
 
     // Vacíos y cobranza acumulados de la ruta (desde apertura o último corte)
+    const flotaObj = flotaGlobalTodas.find(x => String(x.id) === String(currentFleetId));
+    const choferIdObjetivo = currentFleetChoferId || flotaObj?.chofer_id || null;
+    if (choferIdObjetivo && aqCan('botellones.ver')) {
+        try {
+            const { data: botData, error: botErr } = await supabaseClient.rpc('rpc_listar_botellones_chofer', {
+                p_desde: hoyISO(),
+                p_hasta: hoyISO(),
+                p_chofer_id: choferIdObjetivo,
+                p_limite: 1,
+                p_offset: 0
+            });
+            if (!botErr && botData?.success) {
+                rechazadosPreviosChoferActual = Number(botData.resumen?.rechazados_pendientes_total || 0);
+                const acum = Number(botData.resumen?.rechazados_acumulados_total || 0);
+                const dev = Number(botData.resumen?.rechazados_devueltos_total || 0);
+                if (infoRechPrev && rechazadosPreviosChoferActual > 0) {
+                    infoRechPrev.style.display = 'block';
+                    infoRechPrev.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Rechazados previos pendientes del chofer: <strong>${rechazadosPreviosChoferActual}</strong> (${acum} acumulado(s) − ${dev} devuelto(s)).`;
+                }
+                if (devRechInput) devRechInput.max = String(rechazadosPreviosChoferActual);
+                actualizarCerrarRutaRechazadosUI();
+            }
+        } catch (errBot) {
+            console.warn('No se pudo consultar rechazados previos del chofer:', errBot?.message || errBot);
+        }
+    }
+
     try {
-        const flotaObj = flotaGlobalTodas.find(x => String(x.id) === String(currentFleetId));
         const stats = flotaObj ? await calcularResumenFlotaAbierta(flotaObj) : null;
         if (stats) {
             currentFleetStats = stats;
@@ -3886,12 +4001,57 @@ function actualizarSobrante(index, valor) {
     renderCerrarRutaResumen();
 }
 
+function actualizarCerrarRutaRechazadosUI() {
+    const rech = Math.max(0, parseInt(document.getElementById('cerrar-ruta-rechazados')?.value, 10) || 0);
+    const devGroup = document.getElementById('cerrar-ruta-dev-rechazados-group');
+    const devInput = document.getElementById('cerrar-ruta-dev-rechazados');
+    let dev = Math.max(0, parseInt(devInput?.value, 10) || 0);
+    if (devGroup) devGroup.style.display = rechazadosPreviosChoferActual > 0 ? '' : 'none';
+    if (dev > rechazadosPreviosChoferActual && devInput) {
+        dev = rechazadosPreviosChoferActual;
+        devInput.value = String(dev);
+    }
+
+    const motivoWrap = document.getElementById('cerrar-ruta-rechazo-motivo-wrap');
+    if (motivoWrap) motivoWrap.style.display = rech > 0 ? 'block' : 'none';
+
+    const preview = document.getElementById('cerrar-ruta-rechazados-preview');
+    if (preview) {
+        if (rech > 0 || dev > 0 || rechazadosPreviosChoferActual > 0) {
+            const nuevoPend = Math.max(0, rechazadosPreviosChoferActual - dev + rech);
+            preview.style.display = 'block';
+            preview.innerHTML = `Pendientes previos: ${rechazadosPreviosChoferActual} − Devueltos: ${dev} + Nuevos rechazados: ${rech} = <strong>${nuevoPend} pendiente(s)</strong>`;
+        } else {
+            preview.style.display = 'none';
+        }
+    }
+}
+
 async function confirmarCerrarRuta() {
     const vacios = parseInt(document.getElementById('cerrar-ruta-vacios').value) || 0;
+    const rechazadosAlRecibir = Math.max(0, parseInt(document.getElementById('cerrar-ruta-rechazados')?.value, 10) || 0);
+    const devRechazados = Math.max(0, parseInt(document.getElementById('cerrar-ruta-dev-rechazados')?.value, 10) || 0);
+    const motivoBase = document.getElementById('cerrar-ruta-rechazo-motivo')?.value || 'Roto o fisurado';
+    const motivoNota = (document.getElementById('cerrar-ruta-rechazo-nota')?.value || '').trim();
+    const motivoRechazo = motivoBase === 'Otro' ? motivoNota : (motivoNota ? `${motivoBase}: ${motivoNota}` : motivoBase);
+
+    if (rechazadosAlRecibir > 0 && !motivoRechazo) {
+        return alert('Indica el detalle o motivo de los botellones rechazados al recibir.');
+    }
+    if (devRechazados > rechazadosPreviosChoferActual) {
+        return alert(`No puedes devolver ${devRechazados} rechazados porque el chofer solo tiene ${rechazadosPreviosChoferActual} pendiente(s).`);
+    }
+
     const diferencia = vacios - vaciosChoferActual;
-    let mensaje = `¿Cerrar la ruta ${currentFleetName}?\n\nVacíos registrados por el chofer: ${vaciosChoferActual}\nVacíos a devolver: ${vacios}`;
+    let mensaje = `¿Cerrar la ruta ${currentFleetName}?\n\nVacíos registrados por el chofer: ${vaciosChoferActual}\nVacíos buenos a devolver: ${vacios}`;
     if (diferencia !== 0) {
         mensaje += `\n\n⚠️ El conteo no coincide con lo registrado por el chofer (${diferencia > 0 ? '+' : ''}${diferencia}).`;
+    }
+    if (rechazadosAlRecibir > 0 || devRechazados > 0) {
+        const nuevoPend = Math.max(0, rechazadosPreviosChoferActual - devRechazados + rechazadosAlRecibir);
+        mensaje += `\n\nBotellones rechazados al recibir: ${rechazadosAlRecibir}`;
+        if (devRechazados > 0) mensaje += `\nDevolución de rechazados previos: ${devRechazados}`;
+        mensaje += `\nRechazados pendientes resultantes: ${nuevoPend}`;
     }
     const difProductos = calcularDiferenciasCerrarRuta();
     if (difProductos.faltante > 0) {
@@ -3910,9 +4070,8 @@ async function confirmarCerrarRuta() {
         if (error) throw error;
         if (!data.success) throw new Error(data.error || 'Error');
 
-        // Registrar en el kardex de botellones los vacíos que el chofer devuelve
-        // a planta al cerrar la ruta. Si la migración aún no está aplicada, el
-        // cierre de ruta sigue funcionando y solo se muestra un aviso.
+        // Registrar en el kardex de botellones los vacíos buenos devueltos,
+        // rechazados al recibir y devoluciones de rechazados previos.
         let avisoBotellones = '';
         const choferDevolucion = currentFleetChoferId
             || flotaGlobalTodas.find(f => String(f.id) === String(currentFleetId))?.chofer_id
@@ -3931,7 +4090,41 @@ async function confirmarCerrarRuta() {
                 if (errBotellones) throw errBotellones;
             } catch (errBotellones) {
                 console.warn('No se pudo registrar la devolución de botellones:', errBotellones);
-                avisoBotellones = `\n\n⚠️ La ruta se cerró, pero no se pudo registrar la devolución de ${vacios} botellón(es) vacío(s) en el kardex: ${errBotellones.message || errBotellones}\nRevisa Botellones y registra un inventario inicial o un ajuste si el saldo del chofer no coincide.`;
+                avisoBotellones += `\n\n⚠️ La ruta se cerró, pero no se pudo registrar la devolución de ${vacios} botellón(es) vacío(s) en el kardex: ${errBotellones.message || errBotellones}\nRevisa Botellones y registra un inventario inicial o un ajuste si el saldo del chofer no coincide.`;
+            }
+        }
+        if (devRechazados > 0 && choferDevolucion) {
+            try {
+                const { error: errDevRech } = await supabaseClient.rpc('rpc_registrar_movimiento_botellones', {
+                    p_chofer_id: choferDevolucion,
+                    p_flota_id: currentFleetId,
+                    p_tipo: 'Devolucion rechazado',
+                    p_direccion: 'Devolucion rechazo',
+                    p_cantidad: devRechazados,
+                    p_fecha: hoyISO(),
+                    p_motivo: `Devolución de rechazados al cerrar ruta ${currentFleetName}`
+                });
+                if (errDevRech) throw errDevRech;
+            } catch (errDevRech) {
+                console.warn('No se pudo registrar devolución de rechazados:', errDevRech);
+                avisoBotellones += `\n\n⚠️ No se pudo registrar la devolución de ${devRechazados} botellón(es) rechazado(s): ${errDevRech.message || errDevRech}`;
+            }
+        }
+        if (rechazadosAlRecibir > 0 && choferDevolucion) {
+            try {
+                const { error: errRech } = await supabaseClient.rpc('rpc_registrar_movimiento_botellones', {
+                    p_chofer_id: choferDevolucion,
+                    p_flota_id: currentFleetId,
+                    p_tipo: 'Rechazado',
+                    p_direccion: 'Rechazo',
+                    p_cantidad: rechazadosAlRecibir,
+                    p_fecha: hoyISO(),
+                    p_motivo: `${motivoRechazo} (Cierre de ruta ${currentFleetName})`
+                });
+                if (errRech) throw errRech;
+            } catch (errRech) {
+                console.warn('No se pudo registrar el rechazo al recibir:', errRech);
+                avisoBotellones += `\n\n⚠️ No se pudo registrar el rechazo de ${rechazadosAlRecibir} botellón(es): ${errRech.message || errRech}`;
             }
         }
 
@@ -3966,6 +4159,7 @@ async function confirmarCerrarRuta() {
         cargarInventarioFabrica();
         fetchEnvases();
         cargarStockBajo();
+        if (document.getElementById('screen-botellones')?.classList.contains('active')) cargarBotellonesAdmin();
     } catch (e) { alert('Error: ' + e.message); }
 }
 
@@ -7763,6 +7957,7 @@ function suscribirRealtime() {
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'botellones_movimientos' }, () => {
             if (document.getElementById('screen-botellones')?.classList.contains('active')) cargarBotellonesAdmin();
+            if (document.getElementById('screen-fabrica')?.classList.contains('active')) fetchEnvases();
         })
         .subscribe();
 }
@@ -7791,6 +7986,7 @@ function botellonTipoInfo(tipo) {
         Venta: { label: 'Venta', icon: 'fa-cart-shopping', color: '#0369a1', bg: '#e0f2fe' },
         Devolucion: { label: 'Devolución', icon: 'fa-arrow-up', color: '#047857', bg: '#dcfce7' },
         Rechazado: { label: 'Rechazado', icon: 'fa-ban', color: '#be123c', bg: '#ffe4e6' },
+        'Devolucion rechazado': { label: 'Dev. rechazado', icon: 'fa-rotate-left', color: '#0f766e', bg: '#ccfbf1' },
         Ajuste: { label: 'Ajuste', icon: 'fa-sliders', color: '#b45309', bg: '#fef3c7' },
         Perdida: { label: 'Pérdida', icon: 'fa-triangle-exclamation', color: '#b91c1c', bg: '#fee2e2' },
         'Inventario inicial': { label: 'Inventario inicial', icon: 'fa-boxes-stacked', color: '#6d28d9', bg: '#ede9fe' }
@@ -7832,7 +8028,7 @@ async function cargarBotellonesAdmin() {
     const btnRegistrar = document.getElementById('bot-btn-registrar');
     if (btnRegistrar) btnRegistrar.style.display = aqCan('botellones.registrar') ? '' : 'none';
 
-    tbodyChoferes.innerHTML = '<tr><td colspan="10" class="loading-text">Cargando...</td></tr>';
+    tbodyChoferes.innerHTML = '<tr><td colspan="12" class="loading-text">Cargando...</td></tr>';
     tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">Cargando...</td></tr>';
     const totalEl = document.getElementById('botellones-total');
     if (totalEl) totalEl.textContent = 'Consultando movimientos...';
@@ -7859,7 +8055,7 @@ async function cargarBotellonesAdmin() {
         const ayuda = faltaMigracion
             ? '<br><small>Ejecuta <strong>botellones_chofer.sql</strong> en el SQL Editor de Supabase y vuelve a intentar.</small>'
             : '';
-        tbodyChoferes.innerHTML = `<tr><td colspan="10" class="loading-text">No se pudo cargar: ${esc(mensaje)}${ayuda}</td></tr>`;
+        tbodyChoferes.innerHTML = `<tr><td colspan="12" class="loading-text">No se pudo cargar: ${esc(mensaje)}${ayuda}</td></tr>`;
         tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">—</td></tr>';
         if (totalEl) totalEl.textContent = '';
         console.error('Error cargando botellones:', e);
@@ -7870,42 +8066,62 @@ function renderBotellonesAdmin() {
     const resumen = botellonesAdminData.resumen || {};
     const saldo = Number(resumen.saldo_total || 0);
     const perdidos = Number(resumen.perdidos_periodo || 0);
-    const rechazados = Number(resumen.rechazados_periodo || 0);
+    const rechPendientesTotal = Number(resumen.rechazados_pendientes_total ?? resumen.rechazados_periodo ?? 0);
+    const rechAcumTotal = Number(resumen.rechazados_acumulados_total ?? resumen.rechazados_periodo ?? 0);
+    const rechDevTotal = Number(resumen.rechazados_devueltos_total ?? resumen.devueltos_rechazados_periodo ?? 0);
     const ajustes = Number(resumen.ajustes_periodo || 0);
 
     botellonSetText('bot-kpi-saldo', saldo);
     botellonSetText('bot-kpi-recibidos', Number(resumen.recibidos_periodo || 0));
     botellonSetText('bot-kpi-devueltos', Number(resumen.devueltos_periodo || 0));
-    botellonSetText('bot-kpi-rechazados', rechazados);
+    botellonSetText('bot-kpi-rechazados', rechPendientesTotal);
+    const rechSub = document.getElementById('bot-kpi-rechazados-sub');
+    if (rechSub) {
+        rechSub.innerHTML = `<i class="fa-solid fa-rotate-left"></i> ${rechAcumTotal} acum. · ${rechDevTotal} dev.`;
+        rechSub.style.color = rechPendientesTotal > 0 ? '#be123c' : '#047857';
+        rechSub.style.background = rechPendientesTotal > 0 ? '#ffe4e6' : '#dcfce7';
+    }
+    const rechValEl = document.getElementById('bot-kpi-rechazados');
+    if (rechValEl) rechValEl.style.color = rechPendientesTotal > 0 ? '#be123c' : '#047857';
     botellonSetText('bot-kpi-ajustes', (perdidos || ajustes) ? `${perdidos} / ${ajustes > 0 ? '+' : ''}${ajustes}` : '0');
 
     const badge = document.getElementById('botellones-badge');
-    if (badge) badge.textContent = `${Number(resumen.choferes_con_saldo || 0)} chofer(es) con saldo`;
+    if (badge) badge.textContent = `${Number(resumen.choferes_con_saldo || 0)} con saldo · ${Number(resumen.choferes_con_rechazados || 0)} con rech. pend.`;
 
     const tbodyChoferes = document.getElementById('botellones-choferes-tbody');
     if (tbodyChoferes) {
         const filas = botellonesAdminData.choferes || [];
         if (!filas.length) {
-            tbodyChoferes.innerHTML = '<tr><td colspan="10" class="loading-text">No hay choferes registrados.</td></tr>';
+            tbodyChoferes.innerHTML = '<tr><td colspan="12" class="loading-text">No hay choferes registrados.</td></tr>';
         } else {
+            const puedeRegistrar = aqCan('botellones.registrar');
             tbodyChoferes.innerHTML = filas.map(c => {
                 const ultimo = c.ultimo_movimiento ? formatDate(c.ultimo_movimiento) : '—';
                 const flota = c.flota_nombre ? esc(c.flota_nombre) : '<span style="color:var(--text-muted);">Sin flota</span>';
                 const rech = Number(c.vacios_rechazados || 0);
-                const rechHtml = rech > 0
-                    ? `<span style="display:inline-block;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;font-weight:800;color:#be123c;background:#ffe4e6;">${rech}</span>`
-                    : '0';
+                const rechDev = Number(c.vacios_rechazados_devueltos || 0);
+                const rechPend = Number(c.rechazados_pendientes ?? Math.max(0, rech - rechDev));
+                const rechPendHtml = rechPend > 0
+                    ? `<span style="display:inline-block;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;font-weight:900;color:#be123c;background:#ffe4e6;">${rechPend}</span>`
+                    : (rech > 0
+                        ? '<span style="display:inline-block;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;font-weight:800;color:#047857;background:#dcfce7;">0</span>'
+                        : '0');
+                const btnDevolverRech = (rechPend > 0 && puedeRegistrar)
+                    ? `<button type="button" class="btn-outline" style="padding:5px 8px;color:#047857;border-color:#86efac;background:#ecfdf5;margin-right:4px;" title="Registrar devolución de rechazados" onclick="abrirModalBotellon({ tipo: 'Devolucion rechazado', choferId: '${esc(c.chofer_id)}' })"><i class="fa-solid fa-rotate-left"></i></button>`
+                    : '';
                 return `<tr>
                     <td><strong>${esc(c.nombre || '—')}</strong><br><small style="color:var(--text-muted);">${esc(c.codigo || '')}</small></td>
                     <td>${flota}</td>
                     <td>${Number(c.vacios_recibidos || 0)}</td>
                     <td>${Number(c.vacios_devueltos || 0)}</td>
-                    <td>${rechHtml}</td>
+                    <td>${rech}</td>
+                    <td>${rechDev}</td>
+                    <td>${rechPendHtml}</td>
                     <td>${Number(c.ajustes || 0) > 0 ? '+' : ''}${Number(c.ajustes || 0)}</td>
                     <td>${Number(c.vacios_perdidos || 0)}</td>
                     <td>${botellonSaldoBadge(c.saldo_vacios)}</td>
                     <td>${ultimo}</td>
-                    <td><button type="button" class="btn-outline" style="padding:6px 9px;" title="Ver movimientos de este chofer" onclick="filtrarBotellonesPorChofer('${esc(c.chofer_id)}')"><i class="fa-solid fa-list"></i></button></td>
+                    <td style="white-space:nowrap;">${btnDevolverRech}<button type="button" class="btn-outline" style="padding:6px 9px;" title="Ver movimientos de este chofer" onclick="filtrarBotellonesPorChofer('${esc(c.chofer_id)}')"><i class="fa-solid fa-list"></i></button></td>
                 </tr>`;
             }).join('');
         }
@@ -7930,14 +8146,15 @@ function renderBotellonesAdmin() {
                 const info = botellonTipoInfo(m.tipo);
                 const cantidad = Number(m.cantidad || 0);
                 const esRechazo = m.tipo === 'Rechazado' || m.direccion === 'Rechazo';
-                const firmada = esRechazo ? 0 : Number(m.cantidad_firmada ?? (m.direccion === 'Entrada' ? cantidad : -cantidad));
+                const esDevRechazo = m.tipo === 'Devolucion rechazado' || m.direccion === 'Devolucion rechazo';
+                const firmada = (esRechazo || esDevRechazo) ? 0 : Number(m.cantidad_firmada ?? (m.direccion === 'Entrada' ? cantidad : -cantidad));
                 const signo = firmada > 0 ? '+' : '';
-                const color = esRechazo ? '#be123c' : (firmada > 0 ? '#047857' : '#b91c1c');
-                const cantTexto = esRechazo ? `${cantidad} rech.` : `${signo}${firmada}`;
-                const dirTexto = esRechazo ? 'Rechazo' : (m.direccion === 'Entrada' ? 'Entrada' : 'Salida');
+                const color = esRechazo ? '#be123c' : (esDevRechazo ? '#0f766e' : (firmada > 0 ? '#047857' : '#b91c1c'));
+                const cantTexto = esRechazo ? `+${cantidad} rech.` : (esDevRechazo ? `-${cantidad} rech.` : `${signo}${firmada}`);
+                const dirTexto = esRechazo ? 'Rechazo' : (esDevRechazo ? 'Dev. rechazo' : (m.direccion === 'Entrada' ? 'Entrada' : 'Salida'));
                 const cliente = m.entrega_cliente || m.cliente_nombre || '';
-                const motivoHtml = esRechazo && cliente
-                    ? `<strong>${esc(cliente)}</strong>${m.motivo ? ` — ${esc(m.motivo)}` : ''}`
+                const motivoHtml = (esRechazo || esDevRechazo) && cliente
+                    ? `${esc(m.motivo || '—')} <small style="color:var(--text-muted);">(${esc(cliente)})</small>`
                     : esc(m.motivo || cliente || '—');
                 const anular = m.origen !== 'Venta' && aqCan('botellones.registrar')
                     ? `<button type="button" class="btn-outline" style="padding:5px 8px;color:#b91c1c;border-color:#fecaca;" title="Anular movimiento" onclick="anularMovimientoBotellon('${esc(m.id)}')"><i class="fa-solid fa-ban"></i></button>`
@@ -8008,11 +8225,14 @@ function actualizarInfoBotellon() {
     const chofer = (botellonesAdminData.choferes || []).find(c => String(c.chofer_id) === String(choferId));
     const tipo = document.getElementById('bot-tipo')?.value || 'Ajuste';
     const direccion = document.getElementById('bot-direccion')?.value || 'Entrada';
+    const cantInput = parseInt(document.getElementById('bot-cantidad')?.value, 10) || 0;
 
     const dir = document.getElementById('bot-direccion');
     if (dir) {
         const optRech = dir.querySelector('option[value="Rechazo"]');
+        const optDevRech = dir.querySelector('option[value="Devolucion rechazo"]');
         if (optRech) optRech.disabled = tipo !== 'Rechazado';
+        if (optDevRech) optDevRech.disabled = tipo !== 'Devolucion rechazado';
         if (tipo === 'Devolucion' || tipo === 'Perdida') {
             dir.value = 'Salida';
             dir.disabled = true;
@@ -8022,21 +8242,43 @@ function actualizarInfoBotellon() {
         } else if (tipo === 'Rechazado') {
             dir.value = 'Rechazo';
             dir.disabled = true;
+        } else if (tipo === 'Devolucion rechazado') {
+            dir.value = 'Devolucion rechazo';
+            dir.disabled = true;
         } else {
-            if (dir.value === 'Rechazo') dir.value = 'Entrada';
+            if (dir.value === 'Rechazo' || dir.value === 'Devolucion rechazo') dir.value = 'Entrada';
             dir.disabled = false;
         }
     }
 
     const saldo = chofer ? Number(chofer.saldo_vacios || 0) : null;
+    const rechAcum = chofer ? Number(chofer.vacios_rechazados || 0) : 0;
+    const rechDev = chofer ? Number(chofer.vacios_rechazados_devueltos || 0) : 0;
+    const rechPend = chofer ? Number(chofer.rechazados_pendientes ?? Math.max(0, rechAcum - rechDev)) : null;
+
     let texto = saldo == null
-        ? 'Selecciona un chofer para ver su saldo actual.'
-        : `Saldo actual del chofer: <strong>${saldo} vacío(s)</strong>.`;
+        ? 'Selecciona un chofer para ver su saldo actual y sus rechazados pendientes.'
+        : `Saldo vacíos: <strong>${saldo}</strong> · Rechazados: <strong>${rechAcum}</strong> acum. − <strong>${rechDev}</strong> dev. = <strong>${rechPend} pendiente(s)</strong>.`;
     if (tipo === 'Devolucion' || tipo === 'Perdida') {
-        texto += ' Solo puedes sacar hasta el saldo disponible.';
+        texto += ' Solo puedes sacar hasta el saldo de vacíos disponible.';
     }
     if (tipo === 'Rechazado') {
-        texto += ' Los botellones rechazados requieren motivo y se contabilizan aparte sin alterar el saldo de vacíos buenos.';
+        const nuevoPend = (rechPend ?? 0) + (cantInput > 0 ? cantInput : 0);
+        texto += cantInput > 0 && rechPend != null
+            ? ` Con este rechazo quedará con <strong>${nuevoPend} rechazado(s) pendiente(s)</strong>.`
+            : ' Registra el rechazo al recibir en fábrica/producción (requiere motivo; no altera el saldo de vacíos buenos).';
+    }
+    if (tipo === 'Devolucion rechazado') {
+        if (rechPend != null) {
+            if (cantInput > rechPend) {
+                texto += ` <span style="color:#b91c1c;font-weight:800;">Solo hay ${rechPend} pendiente(s) por devolver.</span>`;
+            } else if (cantInput > 0) {
+                const restante = rechPend - cantInput;
+                texto += ` Al devolver <strong>${cantInput}</strong>, quedará(n) <strong>${restante} pendiente(s)</strong> por rendir.`;
+            } else {
+                texto += ` Puedes devolver hasta <strong>${rechPend}</strong> unidad(es) previamente rechazada(s).`;
+            }
+        }
     }
     if (tipo === 'Ajuste' && (dir?.value || direccion) === 'Salida') {
         texto += ' Un ajuste negativo requiere motivo y puede dejar el saldo en negativo si corriges datos históricos.';
@@ -8048,7 +8290,7 @@ function actualizarInfoBotellon() {
     info.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${texto}`;
 }
 
-async function abrirModalBotellon() {
+async function abrirModalBotellon(opciones = {}) {
     if (!aqCan('botellones.registrar')) return alert('No tienes permiso para registrar movimientos de botellones.');
     try {
         await cargarCatalogoBotellones();
@@ -8060,10 +8302,16 @@ async function abrirModalBotellon() {
 
         const form = document.getElementById('form-botellon');
         if (form) form.reset();
+        const tipoInicial = opciones?.tipo || 'Devolucion';
+        const dirInicial = tipoInicial === 'Rechazado'
+            ? 'Rechazo'
+            : (tipoInicial === 'Devolucion rechazado'
+                ? 'Devolucion rechazo'
+                : (tipoInicial === 'Inventario inicial' ? 'Entrada' : 'Salida'));
         document.getElementById('bot-fecha').value = hoyISO();
         document.getElementById('bot-fecha').max = hoyISO();
-        document.getElementById('bot-tipo').value = 'Devolucion';
-        document.getElementById('bot-direccion').value = 'Salida';
+        document.getElementById('bot-tipo').value = tipoInicial;
+        document.getElementById('bot-direccion').value = dirInicial;
         document.getElementById('bot-cantidad').value = '';
         document.getElementById('bot-motivo').value = '';
 
@@ -8071,7 +8319,13 @@ async function abrirModalBotellon() {
             value: c.id,
             label: `${c.nombre}${c.codigo ? ` (${c.codigo})` : ''}`
         })), 'Seleccionar chofer...');
+        if (opciones?.choferId) {
+            document.getElementById('bot-chofer').value = opciones.choferId;
+        }
         llenarFlotasBotellon();
+        if (opciones?.flotaId) {
+            document.getElementById('bot-flota').value = opciones.flotaId;
+        }
         actualizarInfoBotellon();
         document.getElementById('botellonModal').style.display = 'flex';
     } catch (e) {
@@ -8111,8 +8365,12 @@ async function guardarMovimientoBotellon(event) {
         if (error) throw error;
         if (!data?.success) throw new Error(data?.error || 'No se pudo registrar el movimiento');
         cerrarModal('botellonModal');
-        alert(`✅ Movimiento registrado. Nuevo saldo del chofer: ${data.saldo_nuevo} vacío(s).`);
-        await cargarBotellonesAdmin();
+        if (tipo === 'Rechazado' || tipo === 'Devolucion rechazado') {
+            alert(`✅ Movimiento registrado. Rechazados pendientes del chofer: ${data.rechazados_pendientes_nuevo ?? 0} botellón(es).`);
+        } else {
+            alert(`✅ Movimiento registrado. Nuevo saldo del chofer: ${data.saldo_nuevo} vacío(s).`);
+        }
+        await Promise.all([cargarBotellonesAdmin(), fetchEnvases()]);
     } catch (e) {
         alert('No se pudo registrar: ' + (e.message || e));
     } finally {
@@ -8125,7 +8383,7 @@ async function anularMovimientoBotellon(id) {
     if (!aqCan('botellones.registrar')) return;
     const motivo = prompt('Motivo de la anulación:');
     if (!motivo || !motivo.trim()) return;
-    if (!confirm('¿Anular este movimiento? El saldo del chofer se recalculará.')) return;
+    if (!confirm('¿Anular este movimiento? Los saldos del chofer se recalcularán.')) return;
     try {
         const { data, error } = await supabaseClient.rpc('rpc_anular_movimiento_botellones', {
             p_movimiento_id: id,
@@ -8133,8 +8391,8 @@ async function anularMovimientoBotellon(id) {
         });
         if (error) throw error;
         if (!data?.success) throw new Error(data?.error || 'No se pudo anular');
-        alert(`Movimiento anulado. Nuevo saldo: ${data.saldo_nuevo} vacío(s).`);
-        await cargarBotellonesAdmin();
+        alert(`Movimiento anulado. Saldo de vacíos: ${data.saldo_nuevo} · Rechazados pendientes: ${data.rechazados_pendientes_nuevo ?? 0}.`);
+        await Promise.all([cargarBotellonesAdmin(), fetchEnvases()]);
     } catch (e) {
         alert('No se pudo anular: ' + (e.message || e));
     }
@@ -8149,6 +8407,7 @@ function initBotellonesUI() {
     });
     document.getElementById('bot-tipo')?.addEventListener('change', actualizarInfoBotellon);
     document.getElementById('bot-direccion')?.addEventListener('change', actualizarInfoBotellon);
+    document.getElementById('bot-cantidad')?.addEventListener('input', actualizarInfoBotellon);
 }
 
 if (document.readyState === 'loading') {

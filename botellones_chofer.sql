@@ -1,27 +1,26 @@
 -- ============================================================================
--- MÓDULO DE BOTELLONES (VACÍOS Y RECHAZADOS) POR CHOFER · AQUAPANEL
+-- MÓDULO DE BOTELLONES (VACÍOS, RECHAZADOS Y DEVOLUCIONES) POR CHOFER · AQUAPANEL
 -- ----------------------------------------------------------------------------
 -- Qué resuelve:
---   1. Registra automáticamente los vacíos que recibe el chofer en cada venta.
---   2. Permite que cada chofer registre botellones rechazados desde su app
---      (al registrar ventas o de forma independiente en ruta), con motivo y
---      cliente.
---   3. Permite registrar manualmente devoluciones a planta, ajustes, pérdidas,
---      rechazados e inventario inicial por chofer.
---   4. Deja un kardex auditable y un saldo actual por chofer para la sección
---      "Botellones" del panel administrador, visible para el propietario y
---      para todos los usuarios creados desde el propietario.
+--   1. Registra automáticamente los vacíos buenos que recibe el chofer en cada venta.
+--   2. Permite registrar botellones rechazados al recibir en fábrica / producción
+--      (por camioneta / chofer), aclarando que el rechazo ocurre en planta y no
+--      hacia el cliente.
+--   3. Permite registrar la devolución de botellones previamente rechazados
+--      ('Devolucion rechazado') y calcula automáticamente los pendientes por
+--      rendir: pendientes = rechazados_acumulados - rechazados_devueltos
+--      (ejemplo: 5 rechazados - 4 devueltos = 1 pendiente).
+--   4. Permite registrar devoluciones a planta, ajustes, pérdidas e inventario
+--      inicial por chofer, dejando un kardex auditable visible para el
+--      propietario y para todos los usuarios creados desde el propietario.
 --
 -- Cómo funciona el saldo:
---   Entrada = el chofer recibe vacíos buenos (venta, ajuste positivo, inventario inicial)
---   Salida  = el chofer entrega/baja vacíos (devolución a planta, pérdida, ajuste negativo)
---   Rechazo = botellones rechazados en ruta/venta (se contabilizan aparte y no
---             distorsionan el saldo de vacíos buenos en poder del chofer)
---   Saldo   = SUM(Entrada) - SUM(Salida)
---
--- Este kardex controla la custodia del chofer. No reemplaza ni modifica el
--- inventario de fábrica: rpc_cerrar_ruta sigue siendo quien devuelve los
--- vacíos a planta; aquí solo se descuentan del saldo del chofer.
+--   Entrada            = el chofer recibe vacíos buenos (venta, ajuste +, inv. inicial)
+--   Salida             = el chofer entrega vacíos buenos (devolución a planta, pérdida, ajuste -)
+--   Saldo vacíos       = SUM(Entrada) - SUM(Salida)
+--   Rechazo            = botellones rechazados en fábrica/recepción (+ pendientes)
+--   Devolucion rechazo = devolución de botellones que fueron rechazados (- pendientes)
+--   Rech. pendientes   = SUM(Rechazo) - SUM(Devolucion rechazo)
 --
 -- Es idempotente: se puede ejecutar más de una vez en el SQL Editor de Supabase.
 -- ============================================================================
@@ -99,10 +98,18 @@ CREATE TABLE IF NOT EXISTS public.botellones_movimientos (
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT botellones_movimientos_pkey PRIMARY KEY (id),
   CONSTRAINT botellones_mov_tipo_check CHECK (
-    tipo IN ('Venta', 'Devolucion', 'Ajuste', 'Perdida', 'Inventario inicial', 'Rechazado')
+    tipo IN (
+      'Venta',
+      'Devolucion',
+      'Ajuste',
+      'Perdida',
+      'Inventario inicial',
+      'Rechazado',
+      'Devolucion rechazado'
+    )
   ),
   CONSTRAINT botellones_mov_direccion_check CHECK (
-    direccion IN ('Entrada', 'Salida', 'Rechazo')
+    direccion IN ('Entrada', 'Salida', 'Rechazo', 'Devolucion rechazo')
   ),
   CONSTRAINT botellones_mov_cantidad_check CHECK (cantidad > 0),
   CONSTRAINT botellones_mov_origen_check CHECK (
@@ -111,7 +118,8 @@ CREATE TABLE IF NOT EXISTS public.botellones_movimientos (
   CONSTRAINT botellones_mov_venta_check CHECK (
     (tipo = 'Venta' AND origen = 'Venta' AND direccion = 'Entrada' AND entrega_id IS NOT NULL)
     OR (tipo = 'Rechazado' AND direccion = 'Rechazo' AND origen IN ('Chofer', 'Manual', 'Venta'))
-    OR (tipo NOT IN ('Venta', 'Rechazado') AND origen NOT IN ('Venta', 'Chofer') AND entrega_id IS NULL)
+    OR (tipo = 'Devolucion rechazado' AND direccion = 'Devolucion rechazo' AND origen IN ('Manual', 'Chofer'))
+    OR (tipo NOT IN ('Venta', 'Rechazado', 'Devolucion rechazado') AND origen NOT IN ('Venta', 'Chofer') AND entrega_id IS NULL)
   ),
   CONSTRAINT botellones_mov_devolucion_check CHECK (
     tipo <> 'Devolucion' OR direccion = 'Salida'
@@ -124,6 +132,9 @@ CREATE TABLE IF NOT EXISTS public.botellones_movimientos (
   ),
   CONSTRAINT botellones_mov_rechazado_check CHECK (
     tipo <> 'Rechazado' OR direccion = 'Rechazo'
+  ),
+  CONSTRAINT botellones_mov_dev_rechazado_check CHECK (
+    tipo <> 'Devolucion rechazado' OR direccion = 'Devolucion rechazo'
   )
 );
 
@@ -136,14 +147,23 @@ ALTER TABLE public.botellones_movimientos
   DROP CONSTRAINT IF EXISTS botellones_mov_direccion_check,
   DROP CONSTRAINT IF EXISTS botellones_mov_origen_check,
   DROP CONSTRAINT IF EXISTS botellones_mov_venta_check,
-  DROP CONSTRAINT IF EXISTS botellones_mov_rechazado_check;
+  DROP CONSTRAINT IF EXISTS botellones_mov_rechazado_check,
+  DROP CONSTRAINT IF EXISTS botellones_mov_dev_rechazado_check;
 
 ALTER TABLE public.botellones_movimientos
   ADD CONSTRAINT botellones_mov_tipo_check CHECK (
-    tipo IN ('Venta', 'Devolucion', 'Ajuste', 'Perdida', 'Inventario inicial', 'Rechazado')
+    tipo IN (
+      'Venta',
+      'Devolucion',
+      'Ajuste',
+      'Perdida',
+      'Inventario inicial',
+      'Rechazado',
+      'Devolucion rechazado'
+    )
   ),
   ADD CONSTRAINT botellones_mov_direccion_check CHECK (
-    direccion IN ('Entrada', 'Salida', 'Rechazo')
+    direccion IN ('Entrada', 'Salida', 'Rechazo', 'Devolucion rechazo')
   ),
   ADD CONSTRAINT botellones_mov_origen_check CHECK (
     origen IN ('Venta', 'Manual', 'Sistema', 'Chofer')
@@ -151,32 +171,36 @@ ALTER TABLE public.botellones_movimientos
   ADD CONSTRAINT botellones_mov_venta_check CHECK (
     (tipo = 'Venta' AND origen = 'Venta' AND direccion = 'Entrada' AND entrega_id IS NOT NULL)
     OR (tipo = 'Rechazado' AND direccion = 'Rechazo' AND origen IN ('Chofer', 'Manual', 'Venta'))
-    OR (tipo NOT IN ('Venta', 'Rechazado') AND origen NOT IN ('Venta', 'Chofer') AND entrega_id IS NULL)
+    OR (tipo = 'Devolucion rechazado' AND direccion = 'Devolucion rechazo' AND origen IN ('Manual', 'Chofer'))
+    OR (tipo NOT IN ('Venta', 'Rechazado', 'Devolucion rechazado') AND origen NOT IN ('Venta', 'Chofer') AND entrega_id IS NULL)
   ),
   ADD CONSTRAINT botellones_mov_rechazado_check CHECK (
     tipo <> 'Rechazado' OR direccion = 'Rechazo'
+  ),
+  ADD CONSTRAINT botellones_mov_dev_rechazado_check CHECK (
+    tipo <> 'Devolucion rechazado' OR direccion = 'Devolucion rechazo'
   );
 
 COMMENT ON TABLE public.botellones_movimientos IS
-  'Kardex de botellones vacíos y rechazados por chofer. Entrada suma, Salida resta y Rechazo se contabiliza aparte.';
+  'Kardex de botellones vacíos y rechazados por chofer. Entrada/Salida controlan vacíos buenos; Rechazo y Devolucion rechazo controlan rechazados pendientes.';
 COMMENT ON COLUMN public.botellones_movimientos.chofer_id IS
-  'Chofer responsable de los vacíos o quien registró el rechazo.';
+  'Chofer responsable de los vacíos o de la camioneta evaluada.';
 COMMENT ON COLUMN public.botellones_movimientos.flota_id IS
   'Camioneta o unidad usada en el movimiento, si corresponde.';
 COMMENT ON COLUMN public.botellones_movimientos.entrega_id IS
-  'Venta que originó el movimiento automático o rechazo asociado. NULL en movimientos independientes.';
+  'Venta que originó el movimiento automático. NULL en movimientos de planta/fábrica.';
 COMMENT ON COLUMN public.botellones_movimientos.cliente_nombre IS
-  'Nombre del cliente asociado (especialmente útil para botellones rechazados en ruta o venta).';
+  'Referencia opcional de entrega/cliente.';
 COMMENT ON COLUMN public.botellones_movimientos.tipo IS
-  'Venta, Devolucion, Ajuste, Perdida, Inventario inicial o Rechazado.';
+  'Venta, Devolucion, Ajuste, Perdida, Inventario inicial, Rechazado o Devolucion rechazado.';
 COMMENT ON COLUMN public.botellones_movimientos.direccion IS
-  'Entrada = el chofer recibe vacíos; Salida = el chofer los entrega; Rechazo = botellones rechazados (no altera saldo de vacíos buenos).';
+  'Entrada/Salida para vacíos buenos; Rechazo/Devolucion rechazo para botellones rechazados en fábrica/recepción.';
 COMMENT ON COLUMN public.botellones_movimientos.cantidad IS
   'Cantidad de botellones del movimiento (siempre positiva).';
 COMMENT ON COLUMN public.botellones_movimientos.fecha IS
   'Fecha operativa del movimiento (zona América/La_Paz).';
 COMMENT ON COLUMN public.botellones_movimientos.origen IS
-  'Venta = generado por una entrega; Chofer = registrado desde la app del chofer; Manual = registrado por administración.';
+  'Venta = generado por una entrega; Manual = registrado en fábrica/administración; Chofer = app chofer.';
 
 -- Un solo movimiento automático por venta.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_botellones_mov_entrega_venta ON public.botellones_movimientos (entrega_id) WHERE tipo = 'Venta' AND entrega_id IS NOT NULL;
@@ -209,10 +233,6 @@ CREATE TRIGGER trg_botellones_updated_at
 
 -- ============================================================================
 -- 3. REGISTRO AUTOMÁTICO DESDE LAS VENTAS (ENTREGAS)
--- ----------------------------------------------------------------------------
--- Cada vez que una entrega queda "Entregado" con vacios_devueltos > 0, se crea
--- (o actualiza) un movimiento "Venta" para el chofer de la flota. Si la entrega
--- se corrige o se marca "No entregado", el movimiento se ajusta o se elimina.
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.fn_botellones_sync_entrega()
@@ -239,8 +259,6 @@ BEGIN
   FROM public.flota f
   WHERE f.id = NEW.flota_id;
 
-  -- Sin vacíos: se limpia el movimiento automático previo (por ejemplo, si la
-  -- venta se corrigió a 0 o se marcó como "No entregado").
   IF v_cantidad = 0 THEN
     DELETE FROM public.botellones_movimientos
     WHERE entrega_id = NEW.id
@@ -248,8 +266,6 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Si la venta ya tiene su movimiento, se conserva el chofer/flota original
-  -- para no reasignar el historial cuando una camioneta cambia de chofer.
   UPDATE public.botellones_movimientos
   SET
     cantidad = v_cantidad,
@@ -264,7 +280,6 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Si no había movimiento y la flota no tiene chofer, no se puede atribuir.
   IF v_chofer_id IS NULL THEN
     RETURN NEW;
   END IF;
@@ -304,9 +319,6 @@ CREATE TRIGGER trg_botellones_sync_entrega_upd
 
 -- ============================================================================
 -- 4. BACKFILL DE VENTAS HISTÓRICAS
--- ----------------------------------------------------------------------------
--- Carga las ventas que ya existen con vacíos registrados. Es idempotente:
--- no duplica las entregas que ya tengan su movimiento "Venta".
 -- ============================================================================
 
 INSERT INTO public.botellones_movimientos (
@@ -340,10 +352,6 @@ WHERE COALESCE(e.estado, 'Entregado') = 'Entregado'
 
 -- ============================================================================
 -- 5. RLS Y SEGURIDAD
--- ----------------------------------------------------------------------------
--- El propietario y todos los usuarios administrativos activos creados desde el
--- propietario pueden consultar los movimientos. El chofer puede consultar sus
--- propios movimientos y registrar botellones rechazados mediante RPC controlada.
 -- ============================================================================
 
 ALTER TABLE public.botellones_movimientos ENABLE ROW LEVEL SECURITY;
@@ -381,8 +389,8 @@ DECLARE
   v_tiene_orden boolean;
   v_tiene_activo boolean;
   v_permisos text[][] := ARRAY[
-    ['botellones.ver', 'Botellones', 'Ver botellones por chofer', 'Consultar el kardex, saldo de vacíos y botellones rechazados de cada chofer', '80'],
-    ['botellones.registrar', 'Botellones', 'Registrar movimientos de botellones', 'Registrar devoluciones, ajustes, pérdidas, rechazados e inventario inicial de vacíos', '81']
+    ['botellones.ver', 'Botellones', 'Ver botellones por chofer', 'Consultar el kardex, saldo de vacíos y botellones rechazados/pendientes de cada chofer', '80'],
+    ['botellones.registrar', 'Botellones', 'Registrar movimientos de botellones', 'Registrar devoluciones, rechazos, devoluciones de rechazados, ajustes, pérdidas e inventario inicial', '81']
   ];
   v_permiso text[];
   v_sql text;
@@ -464,35 +472,35 @@ VALUES
     'botellones.ver',
     false,
     false,
-    'Listar saldos, movimientos y botellones rechazados por chofer'
+    'Listar saldos, movimientos, rechazados y pendientes por chofer'
   ),
   (
     'rpc_registrar_movimiento_botellones',
     'botellones.registrar',
     false,
     false,
-    'Registrar un movimiento manual de botellones vacíos o rechazados'
+    'Registrar movimiento manual (devolución, rechazo, devolución de rechazado, ajuste, pérdida o inventario inicial)'
   ),
   (
     'rpc_anular_movimiento_botellones',
     'botellones.registrar',
     false,
     false,
-    'Anular un movimiento manual o rechazo de botellones'
+    'Anular un movimiento manual, rechazo o devolución de rechazados'
   ),
   (
     'rpc_registrar_botellon_rechazado',
     'botellones.registrar',
     true,
     false,
-    'Registrar botellones rechazados desde la app del chofer o desde administración'
+    'Registrar botellones rechazados en recepción/fábrica'
   ),
   (
     'rpc_listar_botellones_rechazados_chofer',
     'botellones.ver',
     true,
     false,
-    'Listar los botellones rechazados registrados por el chofer autenticado'
+    'Listar los botellones rechazados, devueltos y pendientes del chofer autenticado'
   )
 ON CONFLICT (rpc_nombre) DO UPDATE SET
   permiso_codigo = EXCLUDED.permiso_codigo,
@@ -521,6 +529,14 @@ WITH saldos AS (
     SUM(CASE WHEN m.tipo = 'Devolucion' THEN m.cantidad ELSE 0 END)::integer AS vacios_devueltos,
     SUM(CASE WHEN m.tipo = 'Perdida' THEN m.cantidad ELSE 0 END)::integer AS vacios_perdidos,
     SUM(CASE WHEN m.tipo = 'Rechazado' THEN m.cantidad ELSE 0 END)::integer AS vacios_rechazados,
+    SUM(CASE WHEN m.tipo = 'Devolucion rechazado' THEN m.cantidad ELSE 0 END)::integer AS vacios_rechazados_devueltos,
+    SUM(
+      CASE
+        WHEN m.tipo = 'Rechazado' THEN m.cantidad
+        WHEN m.tipo = 'Devolucion rechazado' THEN -m.cantidad
+        ELSE 0
+      END
+    )::integer AS rechazados_pendientes,
     SUM(
       CASE
         WHEN m.tipo = 'Ajuste' AND m.direccion = 'Entrada' THEN m.cantidad
@@ -558,6 +574,8 @@ SELECT
   COALESCE(s.vacios_devueltos, 0) AS vacios_devueltos,
   COALESCE(s.vacios_perdidos, 0) AS vacios_perdidos,
   COALESCE(s.vacios_rechazados, 0) AS vacios_rechazados,
+  COALESCE(s.vacios_rechazados_devueltos, 0) AS vacios_rechazados_devueltos,
+  COALESCE(s.rechazados_pendientes, 0) AS rechazados_pendientes,
   COALESCE(s.ajustes, 0) AS ajustes,
   COALESCE(s.inventario_inicial, 0) AS inventario_inicial,
   COALESCE(s.total_movimientos, 0) AS total_movimientos,
@@ -567,7 +585,7 @@ LEFT JOIN saldos s ON s.chofer_id = c.id
 LEFT JOIN flota_actual fa ON fa.chofer_id = c.id;
 
 COMMENT ON VIEW public.v_botellones_chofer IS
-  'Saldo actual y totales históricos de botellones vacíos y rechazados por chofer.';
+  'Saldo actual, rechazados acumulados, devoluciones de rechazados y pendientes por chofer.';
 
 DROP VIEW IF EXISTS public.v_botellones_movimientos;
 CREATE VIEW public.v_botellones_movimientos
@@ -588,6 +606,8 @@ SELECT
   CASE
     WHEN m.direccion = 'Entrada' THEN m.cantidad
     WHEN m.direccion = 'Salida' THEN -m.cantidad
+    WHEN m.direccion = 'Rechazo' THEN m.cantidad
+    WHEN m.direccion = 'Devolucion rechazo' THEN -m.cantidad
     ELSE 0
   END AS cantidad_firmada,
   m.fecha,
@@ -606,13 +626,13 @@ LEFT JOIN public.flota f ON f.id = m.flota_id
 LEFT JOIN public.entregas e ON e.id = m.entrega_id;
 
 COMMENT ON VIEW public.v_botellones_movimientos IS
-  'Kardex de botellones vacíos y rechazados con datos del chofer, flota y cliente/venta.';
+  'Kardex de botellones vacíos, rechazados y devoluciones de rechazados por chofer y flota.';
 
 GRANT SELECT ON public.v_botellones_chofer TO authenticated;
 GRANT SELECT ON public.v_botellones_movimientos TO authenticated;
 
 -- ============================================================================
--- 8. RPC: LISTAR SALDOS, MOVIMIENTOS Y RECHAZADOS (PROPIETARIO Y ADMINS)
+-- 8. RPC: LISTAR SALDOS, MOVIMIENTOS, RECHAZADOS Y PENDIENTES (PANEL ADMIN)
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_listar_botellones_chofer(
@@ -643,6 +663,11 @@ DECLARE
     WHEN 'pérdida' THEN 'Perdida'
     WHEN 'rechazado' THEN 'Rechazado'
     WHEN 'rechazados' THEN 'Rechazado'
+    WHEN 'devolucion rechazado' THEN 'Devolucion rechazado'
+    WHEN 'devolución rechazado' THEN 'Devolucion rechazado'
+    WHEN 'devolucion rechazados' THEN 'Devolucion rechazado'
+    WHEN 'devolución rechazados' THEN 'Devolucion rechazado'
+    WHEN 'devolucion_rechazado' THEN 'Devolucion rechazado'
     WHEN 'inventario inicial' THEN 'Inventario inicial'
     ELSE NULL
   END;
@@ -652,6 +677,10 @@ DECLARE
   v_total integer := 0;
   v_saldo_total integer := 0;
   v_choferes_con_saldo integer := 0;
+  v_rechazados_acumulados_total integer := 0;
+  v_rechazados_devueltos_total integer := 0;
+  v_rechazados_pendientes_total integer := 0;
+  v_choferes_con_rechazados integer := 0;
 BEGIN
   -- Visible para el propietario y para todos los usuarios administrativos
   -- activos creados desde el propietario (no para cuentas de chofer).
@@ -680,6 +709,14 @@ BEGIN
       SUM(CASE WHEN m.tipo = 'Devolucion' THEN m.cantidad ELSE 0 END)::integer AS vacios_devueltos,
       SUM(CASE WHEN m.tipo = 'Perdida' THEN m.cantidad ELSE 0 END)::integer AS vacios_perdidos,
       SUM(CASE WHEN m.tipo = 'Rechazado' THEN m.cantidad ELSE 0 END)::integer AS vacios_rechazados,
+      SUM(CASE WHEN m.tipo = 'Devolucion rechazado' THEN m.cantidad ELSE 0 END)::integer AS vacios_rechazados_devueltos,
+      SUM(
+        CASE
+          WHEN m.tipo = 'Rechazado' THEN m.cantidad
+          WHEN m.tipo = 'Devolucion rechazado' THEN -m.cantidad
+          ELSE 0
+        END
+      )::integer AS rechazados_pendientes,
       SUM(
         CASE
           WHEN m.tipo = 'Ajuste' AND m.direccion = 'Entrada' THEN m.cantidad
@@ -704,7 +741,7 @@ BEGIN
     WHERE f.chofer_id IS NOT NULL
     ORDER BY f.chofer_id, f.created_at DESC NULLS LAST
   )
-  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.saldo_vacios DESC, x.vacios_rechazados DESC, x.nombre), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.rechazados_pendientes DESC, x.saldo_vacios DESC, x.nombre), '[]'::jsonb)
   INTO v_choferes
   FROM (
     SELECT
@@ -720,6 +757,8 @@ BEGIN
       COALESCE(s.vacios_devueltos, 0) AS vacios_devueltos,
       COALESCE(s.vacios_perdidos, 0) AS vacios_perdidos,
       COALESCE(s.vacios_rechazados, 0) AS vacios_rechazados,
+      COALESCE(s.vacios_rechazados_devueltos, 0) AS vacios_rechazados_devueltos,
+      COALESCE(s.rechazados_pendientes, 0) AS rechazados_pendientes,
       COALESCE(s.ajustes, 0) AS ajustes,
       COALESCE(s.inventario_inicial, 0) AS inventario_inicial,
       COALESCE(s.movimientos, 0) AS movimientos,
@@ -729,17 +768,17 @@ BEGIN
     LEFT JOIN flota_actual fa ON fa.chofer_id = c.id
   ) x;
 
-  -- Saldo actual de vacíos buenos (no depende del periodo, sí del chofer seleccionado).
-  SELECT COALESCE(
-    SUM(
-      CASE
-        WHEN direccion = 'Entrada' THEN cantidad
-        WHEN direccion = 'Salida' THEN -cantidad
-        ELSE 0
-      END
-    ), 0
-  )::integer
-  INTO v_saldo_total
+  -- Totales acumulados actuales (no dependen del rango de fechas, sí del chofer filtrado).
+  SELECT
+    COALESCE(SUM(CASE WHEN direccion = 'Entrada' THEN cantidad WHEN direccion = 'Salida' THEN -cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Devolucion rechazado' THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad WHEN tipo = 'Devolucion rechazado' THEN -cantidad ELSE 0 END), 0)::integer
+  INTO
+    v_saldo_total,
+    v_rechazados_acumulados_total,
+    v_rechazados_devueltos_total,
+    v_rechazados_pendientes_total
   FROM public.botellones_movimientos
   WHERE NOT anulado
     AND (p_chofer_id IS NULL OR chofer_id = p_chofer_id);
@@ -756,6 +795,23 @@ BEGIN
       CASE
         WHEN direccion = 'Entrada' THEN cantidad
         WHEN direccion = 'Salida' THEN -cantidad
+        ELSE 0
+      END
+    ) > 0
+  ) q;
+
+  SELECT COUNT(*)::integer
+  INTO v_choferes_con_rechazados
+  FROM (
+    SELECT chofer_id
+    FROM public.botellones_movimientos
+    WHERE NOT anulado
+      AND (p_chofer_id IS NULL OR chofer_id = p_chofer_id)
+    GROUP BY chofer_id
+    HAVING SUM(
+      CASE
+        WHEN tipo = 'Rechazado' THEN cantidad
+        WHEN tipo = 'Devolucion rechazado' THEN -cantidad
         ELSE 0
       END
     ) > 0
@@ -790,6 +846,8 @@ BEGIN
       CASE
         WHEN m.direccion = 'Entrada' THEN m.cantidad
         WHEN m.direccion = 'Salida' THEN -m.cantidad
+        WHEN m.direccion = 'Rechazo' THEN m.cantidad
+        WHEN m.direccion = 'Devolucion rechazo' THEN -m.cantidad
         ELSE 0
       END AS cantidad_firmada,
       m.fecha,
@@ -813,14 +871,19 @@ BEGIN
     LIMIT v_limite OFFSET v_offset
   ) x;
 
-  -- Resumen del periodo.
+  -- Resumen del periodo + acumulados actuales.
   SELECT jsonb_build_object(
     'saldo_total', v_saldo_total,
     'choferes_con_saldo', v_choferes_con_saldo,
+    'rechazados_acumulados_total', v_rechazados_acumulados_total,
+    'rechazados_devueltos_total', v_rechazados_devueltos_total,
+    'rechazados_pendientes_total', v_rechazados_pendientes_total,
+    'choferes_con_rechazados', v_choferes_con_rechazados,
     'recibidos_periodo', COALESCE(SUM(CASE WHEN tipo = 'Venta' THEN cantidad ELSE 0 END), 0)::integer,
     'devueltos_periodo', COALESCE(SUM(CASE WHEN tipo = 'Devolucion' THEN cantidad ELSE 0 END), 0)::integer,
     'perdidos_periodo', COALESCE(SUM(CASE WHEN tipo = 'Perdida' THEN cantidad ELSE 0 END), 0)::integer,
     'rechazados_periodo', COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad ELSE 0 END), 0)::integer,
+    'devueltos_rechazados_periodo', COALESCE(SUM(CASE WHEN tipo = 'Devolucion rechazado' THEN cantidad ELSE 0 END), 0)::integer,
     'ajustes_periodo', COALESCE(SUM(
       CASE
         WHEN tipo = 'Ajuste' AND direccion = 'Entrada' THEN cantidad
@@ -853,7 +916,7 @@ REVOKE ALL ON FUNCTION public.rpc_listar_botellones_chofer(date, date, uuid, tex
 GRANT EXECUTE ON FUNCTION public.rpc_listar_botellones_chofer(date, date, uuid, text, integer, integer) TO authenticated;
 
 -- ============================================================================
--- 9. RPC: REGISTRAR MOVIMIENTO MANUAL (ADMINISTRACIÓN)
+-- 9. RPC: REGISTRAR MOVIMIENTO MANUAL (ADMINISTRACIÓN / FÁBRICA / RECEPCIÓN)
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_registrar_movimiento_botellones(
@@ -881,6 +944,8 @@ DECLARE
   v_operador text;
   v_saldo integer := 0;
   v_saldo_nuevo integer := 0;
+  v_rech_pendientes integer := 0;
+  v_rech_pendientes_nuevo integer := 0;
   v_id uuid;
 BEGIN
   IF public.fn_aquapanel_seguridad_activa() THEN
@@ -890,8 +955,7 @@ BEGIN
     v_operador := 'Administración';
   END IF;
 
-  -- Bloquea al chofer para que dos salidas simultáneas no puedan superar el
-  -- saldo disponible (la validación y el insert quedan serializados).
+  -- Bloquea al chofer para serializar salidas y devoluciones concurrentes.
   SELECT * INTO v_chofer
   FROM public.choferes
   WHERE id = p_chofer_id
@@ -915,16 +979,23 @@ BEGIN
     WHEN 'ajuste' THEN 'Ajuste'
     WHEN 'rechazado' THEN 'Rechazado'
     WHEN 'rechazados' THEN 'Rechazado'
+    WHEN 'devolucion rechazado' THEN 'Devolucion rechazado'
+    WHEN 'devolución rechazado' THEN 'Devolucion rechazado'
+    WHEN 'devolucion rechazados' THEN 'Devolucion rechazado'
+    WHEN 'devolución rechazados' THEN 'Devolucion rechazado'
+    WHEN 'devolucion_rechazado' THEN 'Devolucion rechazado'
     WHEN 'inventario inicial' THEN 'Inventario inicial'
     ELSE NULL
   END;
 
   IF v_tipo IS NULL THEN
-    RAISE EXCEPTION 'Tipo inválido. Usa Devolucion, Perdida, Rechazado, Ajuste o Inventario inicial';
+    RAISE EXCEPTION 'Tipo inválido. Usa Devolucion, Rechazado, Devolucion rechazado, Perdida, Ajuste o Inventario inicial';
   END IF;
 
   IF v_tipo = 'Rechazado' THEN
     v_direccion := 'Rechazo';
+  ELSIF v_tipo = 'Devolucion rechazado' THEN
+    v_direccion := 'Devolucion rechazo';
   ELSE
     v_direccion := CASE lower(trim(COALESCE(p_direccion, '')))
       WHEN 'entrada' THEN 'Entrada'
@@ -961,6 +1032,10 @@ BEGIN
     RAISE EXCEPTION 'Este tipo de movimiento requiere un motivo';
   END IF;
 
+  IF v_tipo = 'Devolucion rechazado' AND v_motivo IS NULL THEN
+    v_motivo := 'Devolución de botellones rechazados';
+  END IF;
+
   IF v_tipo = 'Inventario inicial' AND EXISTS (
     SELECT 1
     FROM public.botellones_movimientos
@@ -971,16 +1046,10 @@ BEGIN
     RAISE EXCEPTION 'Este chofer ya tiene un inventario inicial activo. Anúlalo antes de registrar otro.';
   END IF;
 
-  SELECT COALESCE(
-    SUM(
-      CASE
-        WHEN direccion = 'Entrada' THEN cantidad
-        WHEN direccion = 'Salida' THEN -cantidad
-        ELSE 0
-      END
-    ), 0
-  )::integer
-  INTO v_saldo
+  SELECT
+    COALESCE(SUM(CASE WHEN direccion = 'Entrada' THEN cantidad WHEN direccion = 'Salida' THEN -cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad WHEN tipo = 'Devolucion rechazado' THEN -cantidad ELSE 0 END), 0)::integer
+  INTO v_saldo, v_rech_pendientes
   FROM public.botellones_movimientos
   WHERE chofer_id = p_chofer_id
     AND NOT anulado;
@@ -989,6 +1058,13 @@ BEGIN
     RAISE EXCEPTION
       'El chofer solo tiene % vacío(s) registrado(s); no se puede registrar una salida de %',
       v_saldo,
+      v_cantidad;
+  END IF;
+
+  IF v_tipo = 'Devolucion rechazado' AND v_cantidad > v_rech_pendientes THEN
+    RAISE EXCEPTION
+      'El chofer solo tiene % botellón(es) rechazado(s) pendiente(s) por devolver; no se puede registrar devolución de %',
+      v_rech_pendientes,
       v_cantidad;
   END IF;
 
@@ -1014,6 +1090,12 @@ BEGIN
     ELSE 0
   END;
 
+  v_rech_pendientes_nuevo := v_rech_pendientes + CASE
+    WHEN v_tipo = 'Rechazado' THEN v_cantidad
+    WHEN v_tipo = 'Devolucion rechazado' THEN -v_cantidad
+    ELSE 0
+  END;
+
   RETURN jsonb_build_object(
     'success', true,
     'id', v_id,
@@ -1023,7 +1105,9 @@ BEGIN
     'direccion', v_direccion,
     'cantidad', v_cantidad,
     'saldo_anterior', v_saldo,
-    'saldo_nuevo', v_saldo_nuevo
+    'saldo_nuevo', v_saldo_nuevo,
+    'rechazados_pendientes_anterior', v_rech_pendientes,
+    'rechazados_pendientes_nuevo', v_rech_pendientes_nuevo
   );
 END;
 $function$;
@@ -1032,11 +1116,7 @@ REVOKE ALL ON FUNCTION public.rpc_registrar_movimiento_botellones(uuid, uuid, te
 GRANT EXECUTE ON FUNCTION public.rpc_registrar_movimiento_botellones(uuid, uuid, text, text, integer, date, text) TO authenticated;
 
 -- ============================================================================
--- 10. RPC: REGISTRAR BOTELLÓN RECHAZADO DESDE LA APP DEL CHOFER
--- ----------------------------------------------------------------------------
--- Permite a cada chofer registrar botellones rechazados (durante una venta o
--- de forma independiente en ruta). Queda registrado con tipo = 'Rechazado',
--- dirección = 'Rechazo', cliente, motivo y fecha operativa en Bolivia.
+-- 10. RPC: REGISTRAR BOTELLÓN RECHAZADO (FÁBRICA / RECEPCIÓN / CHOFER)
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_registrar_botellon_rechazado(
@@ -1066,6 +1146,7 @@ DECLARE
   v_operador text := 'Chofer';
   v_id uuid;
   v_rechazados_hoy integer := 0;
+  v_rechazados_pendientes integer := 0;
 BEGIN
   IF public.fn_aquapanel_seguridad_activa() THEN
     IF NOT public.fn_aquapanel_usuario_activo() THEN
@@ -1164,12 +1245,12 @@ BEGIN
   )
   RETURNING id INTO v_id;
 
-  SELECT COALESCE(SUM(cantidad), 0)::integer
-  INTO v_rechazados_hoy
+  SELECT
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' AND fecha = v_fecha THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad WHEN tipo = 'Devolucion rechazado' THEN -cantidad ELSE 0 END), 0)::integer
+  INTO v_rechazados_hoy, v_rechazados_pendientes
   FROM public.botellones_movimientos
   WHERE chofer_id = v_chofer_id
-    AND tipo = 'Rechazado'
-    AND fecha = v_fecha
     AND NOT anulado;
 
   RETURN jsonb_build_object(
@@ -1183,7 +1264,8 @@ BEGIN
     'cantidad', v_cantidad,
     'motivo', v_motivo,
     'fecha', v_fecha,
-    'rechazados_hoy', v_rechazados_hoy
+    'rechazados_hoy', v_rechazados_hoy,
+    'rechazados_pendientes', v_rechazados_pendientes
   );
 END;
 $function$;
@@ -1192,7 +1274,7 @@ REVOKE ALL ON FUNCTION public.rpc_registrar_botellon_rechazado(uuid, integer, te
 GRANT EXECUTE ON FUNCTION public.rpc_registrar_botellon_rechazado(uuid, integer, text, text, uuid, date) TO authenticated;
 
 -- ============================================================================
--- 11. RPC: LISTAR BOTELLONES RECHAZADOS DEL CHOFER AUTENTICADO (HOY)
+-- 11. RPC: LISTAR RECHAZADOS, DEVUELTOS Y PENDIENTES DEL CHOFER AUTENTICADO
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_listar_botellones_rechazados_chofer(
@@ -1207,7 +1289,10 @@ DECLARE
   v_chofer_id uuid;
   v_fecha date := COALESCE(p_fecha, timezone('America/La_Paz', now())::date);
   v_registros jsonb := '[]'::jsonb;
-  v_total integer := 0;
+  v_total_hoy integer := 0;
+  v_acumulados integer := 0;
+  v_devueltos integer := 0;
+  v_pendientes integer := 0;
 BEGIN
   IF public.fn_aquapanel_seguridad_activa() THEN
     IF NOT public.fn_aquapanel_usuario_activo() THEN
@@ -1224,44 +1309,57 @@ BEGIN
       'success', true,
       'fecha', v_fecha,
       'total_rechazados', 0,
+      'rechazados_acumulados', 0,
+      'rechazados_devueltos', 0,
+      'rechazados_pendientes', 0,
       'registros', '[]'::jsonb
     );
   END IF;
 
-  SELECT COALESCE(SUM(cantidad), 0)::integer
-  INTO v_total
+  SELECT
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' AND fecha = v_fecha THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Devolucion rechazado' THEN cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad WHEN tipo = 'Devolucion rechazado' THEN -cantidad ELSE 0 END), 0)::integer
+  INTO v_total_hoy, v_acumulados, v_devueltos, v_pendientes
   FROM public.botellones_movimientos
   WHERE chofer_id = v_chofer_id
-    AND tipo = 'Rechazado'
-    AND fecha = v_fecha
+    AND tipo IN ('Rechazado', 'Devolucion rechazado')
     AND NOT anulado;
 
-  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.fecha DESC, x.created_at DESC), '[]'::jsonb)
   INTO v_registros
   FROM (
     SELECT
       m.id,
       m.flota_id,
+      f.nombre AS flota_nombre,
       m.entrega_id,
       COALESCE(NULLIF(trim(m.cliente_nombre), ''), e.cliente) AS cliente_nombre,
+      m.tipo,
+      m.direccion,
       m.cantidad,
       m.motivo,
+      m.registrado_por,
       m.fecha,
       m.created_at
     FROM public.botellones_movimientos m
+    LEFT JOIN public.flota f ON f.id = m.flota_id
     LEFT JOIN public.entregas e ON e.id = m.entrega_id
     WHERE m.chofer_id = v_chofer_id
-      AND m.tipo = 'Rechazado'
-      AND m.fecha = v_fecha
+      AND m.tipo IN ('Rechazado', 'Devolucion rechazado')
       AND NOT m.anulado
-    ORDER BY m.created_at DESC
+    ORDER BY m.fecha DESC, m.created_at DESC
     LIMIT 100
   ) x;
 
   RETURN jsonb_build_object(
     'success', true,
     'fecha', v_fecha,
-    'total_rechazados', v_total,
+    'total_rechazados', v_total_hoy,
+    'rechazados_acumulados', v_acumulados,
+    'rechazados_devueltos', v_devueltos,
+    'rechazados_pendientes', v_pendientes,
     'registros', v_registros
   );
 END;
@@ -1271,7 +1369,7 @@ REVOKE ALL ON FUNCTION public.rpc_listar_botellones_rechazados_chofer(date) FROM
 GRANT EXECUTE ON FUNCTION public.rpc_listar_botellones_rechazados_chofer(date) TO authenticated;
 
 -- ============================================================================
--- 12. RPC: ANULAR MOVIMIENTO MANUAL O RECHAZO
+-- 12. RPC: ANULAR MOVIMIENTO MANUAL, RECHAZO O DEVOLUCIÓN DE RECHAZADO
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.rpc_anular_movimiento_botellones(
@@ -1288,6 +1386,7 @@ DECLARE
   v_operador text;
   v_motivo text := NULLIF(trim(COALESCE(p_motivo, '')), '');
   v_saldo integer := 0;
+  v_rech_pendientes integer := 0;
 BEGIN
   IF public.fn_aquapanel_seguridad_activa() THEN
     PERFORM public.fn_aquapanel_validar_operacion_admin('botellones.registrar');
@@ -1317,6 +1416,26 @@ BEGIN
     RAISE EXCEPTION 'Indica el motivo de la anulación';
   END IF;
 
+  IF v_mov.tipo = 'Rechazado' THEN
+    SELECT COALESCE(
+      SUM(
+        CASE
+          WHEN tipo = 'Rechazado' THEN cantidad
+          WHEN tipo = 'Devolucion rechazado' THEN -cantidad
+          ELSE 0
+        END
+      ), 0
+    )::integer
+    INTO v_rech_pendientes
+    FROM public.botellones_movimientos
+    WHERE chofer_id = v_mov.chofer_id
+      AND NOT anulado;
+
+    IF (v_rech_pendientes - v_mov.cantidad) < 0 THEN
+      RAISE EXCEPTION 'No se puede anular este rechazo porque ya tiene devoluciones registradas; anula primero la devolución de rechazados.';
+    END IF;
+  END IF;
+
   UPDATE public.botellones_movimientos
   SET
     anulado = true,
@@ -1326,16 +1445,10 @@ BEGIN
     updated_at = now()
   WHERE id = p_movimiento_id;
 
-  SELECT COALESCE(
-    SUM(
-      CASE
-        WHEN direccion = 'Entrada' THEN cantidad
-        WHEN direccion = 'Salida' THEN -cantidad
-        ELSE 0
-      END
-    ), 0
-  )::integer
-  INTO v_saldo
+  SELECT
+    COALESCE(SUM(CASE WHEN direccion = 'Entrada' THEN cantidad WHEN direccion = 'Salida' THEN -cantidad ELSE 0 END), 0)::integer,
+    COALESCE(SUM(CASE WHEN tipo = 'Rechazado' THEN cantidad WHEN tipo = 'Devolucion rechazado' THEN -cantidad ELSE 0 END), 0)::integer
+  INTO v_saldo, v_rech_pendientes
   FROM public.botellones_movimientos
   WHERE chofer_id = v_mov.chofer_id
     AND NOT anulado;
@@ -1343,7 +1456,8 @@ BEGIN
   RETURN jsonb_build_object(
     'success', true,
     'id', p_movimiento_id,
-    'saldo_nuevo', v_saldo
+    'saldo_nuevo', v_saldo,
+    'rechazados_pendientes_nuevo', v_rech_pendientes
   );
 END;
 $function$;

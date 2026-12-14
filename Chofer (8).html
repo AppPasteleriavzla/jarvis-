@@ -213,24 +213,10 @@
         .envases-preview.neutral { background: #f1f5f9; color: var(--text-muted); }
 
         /* BOTELLONES RECHAZADOS */
-        .rechazados-control { background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%); border: 2px solid #fda4af; border-radius: 18px; padding: 14px; transition: all 0.25s; }
-        .rechazados-control.activo { border-color: #e11d48; box-shadow: 0 10px 24px -18px rgba(225,29,72,.55); }
-        .rechazados-control-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-        .rechazados-control-title { font-size: 0.75rem; font-weight: 800; color: #9f1239; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
-        .rechazados-pill { font-size: 0.65rem; font-weight: 800; padding: 3px 9px; border-radius: 20px; background: white; color: #be123c; border: 1px solid #fecdd3; }
-        .rechazados-control.activo .rechazados-pill { background: #e11d48; color: white; border-color: #e11d48; }
-        .rechazados-stepper { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
-        .rechazados-stepper button { width: 42px; height: 42px; border-radius: 10px; border: 2px solid #fda4af; background: white; color: #be123c; font-weight: 800; font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-        .rechazados-stepper button:disabled { opacity: .35; cursor: not-allowed; }
-        .rechazados-stepper input { width: 78px; height: 42px; text-align: center; font-size: 1.35rem; font-weight: 900; border: 2px solid #fda4af; border-radius: 10px; background: white; color: #9f1239; -moz-appearance: textfield; appearance: textfield; }
-        .rechazados-detalles { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-        .rechazados-detalles select, .rechazados-detalles input { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1.5px solid #fda4af; background: white; font-family: inherit; font-size: 0.8rem; color: var(--text-main); outline: none; }
-        .rechazados-detalles select:focus, .rechazados-detalles input:focus { border-color: #e11d48; }
-        .rechazados-hint { font-size: 0.66rem; font-weight: 700; color: #9f1239; line-height: 1.4; display: flex; align-items: flex-start; gap: 6px; }
-        .rechazados-hint i { margin-top: 2px; flex-shrink: 0; }
-        .qa-rose { background: linear-gradient(135deg,#ffe4e6,#fecdd3); color: #be123c; }
-        .rechazo-item-row { background: rgba(255,255,255,.82); border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 0.74rem; }
+        .rechazo-item-row { background: rgba(255,255,255,.85); border: 1px solid #fecdd3; border-radius: 10px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 0.74rem; }
+        .rechazo-item-row.devolucion { border-color: #a7f3d0; background: rgba(236,253,245,.9); }
         .rechazo-qty-badge { background: #e11d48; color: white; font-weight: 800; font-size: 0.68rem; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+        .rechazo-qty-badge.devolucion { background: #047857; }
 
         /* ESTADO */
         .btn-state { padding: 10px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); font-family: inherit; font-weight: 700; font-size: 0.8rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -621,7 +607,7 @@
         .truck-progress-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,.10); overflow: hidden; }
         .truck-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#38bdf8,#34d399); transition: width .4s cubic-bezier(.16,1,.3,1); }
 
-        .quick-actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin: 12px 0 16px; }
+        .quick-actions { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; margin: 12px 0 16px; }
         .quick-action {
             border: 1px solid rgba(219,231,241,.95);
             background: rgba(255,255,255,.86);
@@ -1373,10 +1359,6 @@
                 <span class="quick-action-icon qa-blue"><i class="fa-solid fa-cash-register"></i></span>
                 <span>Vender</span>
             </button>
-            <button type="button" class="quick-action" onclick="abrirModalBotellonRechazado()">
-                <span class="quick-action-icon qa-rose"><i class="fa-solid fa-ban"></i></span>
-                <span>Rechazado</span>
-            </button>
             <button type="button" class="quick-action" onclick="irAPantalla('gastos')">
                 <span class="quick-action-icon qa-amber"><i class="fa-solid fa-receipt"></i></span>
                 <span>Gasto</span>
@@ -1386,6 +1368,8 @@
                 <span>Actualizar</span>
             </button>
         </div>
+
+        <div id="ruta-rechazados-alert" style="display:none; margin-bottom:14px; padding:11px 13px; border-radius:14px; background:linear-gradient(135deg,#fff1f2,#ffe4e6); border:1px solid #fda4af; color:#9f1239; font-size:0.78rem; line-height:1.4; cursor:pointer;" onclick="irAPantalla('historial')"></div>
 
         <div id="pedidos-ruta-wrapper" style="display: none; margin-bottom: 15px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -1531,36 +1515,6 @@
                         </div>
                     </div>
 
-                    <!-- BOTELLONES RECHAZADOS (opcional en la venta) -->
-                    <div id="rechazados-control-wrapper" style="margin-top: 12px;">
-                        <div class="rechazados-control" id="rechazados-control">
-                            <div class="rechazados-control-header">
-                                <div class="rechazados-control-title"><i class="fa-solid fa-ban"></i> Botellones Rechazados</div>
-                                <span class="rechazados-pill" id="rechazados-pill">Sin rechazos</span>
-                            </div>
-                            <div class="rechazados-stepper">
-                                <button type="button" id="btn-rechazados-minus" onclick="ajustarRechazadosVenta(-1)" disabled><i class="fa-solid fa-minus"></i></button>
-                                <input type="number" id="venta-botellones-rechazados" value="0" min="0" readonly aria-label="Botellones rechazados">
-                                <button type="button" onclick="ajustarRechazadosVenta(1)"><i class="fa-solid fa-plus"></i></button>
-                            </div>
-                            <div class="rechazados-hint">
-                                <i class="fa-solid fa-circle-info"></i>
-                                <span>Registra aquí si el cliente entregó envases rotos, sucios, con olor o de otra marca que fueron rechazados.</span>
-                            </div>
-                            <div class="rechazados-detalles" id="venta-rechazo-detalles" style="display: none;">
-                                <select id="venta-rechazo-motivo" aria-label="Motivo del rechazo">
-                                    <option value="Roto o fisurado">Roto o fisurado</option>
-                                    <option value="Sucio o contaminado">Sucio o contaminado</option>
-                                    <option value="Olor a químicos / combustible">Olor a químicos / combustible</option>
-                                    <option value="Otra marca / no retornable">Otra marca / no retornable</option>
-                                    <option value="Cuello o tapa dañada">Cuello o tapa dañada</option>
-                                    <option value="Otro">Otro motivo</option>
-                                </select>
-                                <input type="text" id="venta-rechazo-nota" maxlength="160" placeholder="Detalle adicional (opcional, ej. fisura en la base)">
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- MÉTODO PAGO -->
                     <div class="input-group" style="margin-top: 15px;">
                         <label>Método de Pago</label>
@@ -1657,22 +1611,31 @@
             </div>
         </div>
 
-        <!-- BOTELLONES RECHAZADOS HOY -->
+        <!-- BOTELLONES RECHAZADOS (FÁBRICA / RECEPCIÓN) -->
         <div id="rechazados-hoy-container" style="margin-bottom:12px;">
             <div style="background: linear-gradient(135deg,#fff1f2,#ffe4e6); border:1px solid #fda4af; border-radius:16px; padding:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
                     <div style="font-size:0.7rem; font-weight:800; color:#9f1239; text-transform:uppercase; letter-spacing:0.06em;">
-                        <i class="fa-solid fa-ban"></i> Botellones rechazados hoy
+                        <i class="fa-solid fa-ban"></i> Rechazos en fábrica / recepción
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span id="rechazados-hoy-count" style="font-size:0.65rem; font-weight:800; background:#e11d48; color:white; padding:3px 9px; border-radius:99px;">0</span>
-                        <button type="button" onclick="abrirModalBotellonRechazado()" style="border:none; background:#9f1239; color:white; border-radius:8px; padding:5px 9px; font-size:0.66rem; font-weight:800; cursor:pointer; font-family:inherit;">
-                            <i class="fa-solid fa-plus"></i> Registrar
-                        </button>
+                    <span id="rechazados-hoy-count" style="font-size:0.65rem; font-weight:800; background:#e11d48; color:white; padding:3px 9px; border-radius:99px;">0 pendiente(s)</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px;">
+                    <div style="background:rgba(255,255,255,0.78); border-radius:10px; padding:7px 8px; text-align:center;">
+                        <div style="font-size:0.56rem; font-weight:800; color:#9f1239; text-transform:uppercase;">Rechazados</div>
+                        <div id="rech-chofer-acum" style="font-size:1rem; font-weight:900; color:#be123c;">0</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.78); border-radius:10px; padding:7px 8px; text-align:center;">
+                        <div style="font-size:0.56rem; font-weight:800; color:#047857; text-transform:uppercase;">Devueltos</div>
+                        <div id="rech-chofer-dev" style="font-size:1rem; font-weight:900; color:#047857;">0</div>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.92); border:1px solid #fda4af; border-radius:10px; padding:7px 8px; text-align:center;">
+                        <div style="font-size:0.56rem; font-weight:800; color:#881337; text-transform:uppercase;">Pendientes</div>
+                        <div id="rech-chofer-pend" style="font-size:1rem; font-weight:900; color:#881337;">0</div>
                     </div>
                 </div>
                 <div id="rechazados-hoy-lista" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">
-                    <div style="font-size:0.75rem; color:#9f1239; opacity:0.8;">Sin botellones rechazados registrados hoy.</div>
+                    <div style="font-size:0.75rem; color:#9f1239; opacity:0.8;">Sin botellones rechazados registrados.</div>
                 </div>
             </div>
         </div>
@@ -2042,45 +2005,6 @@
     </div>
 </div>
 
-<!-- ===== MODAL BOTELLONES RECHAZADOS ===== -->
-<div id="modal-botellon-rechazado" class="modal-overlay" onclick="if (event.target === this) cerrarModalBotellonRechazado()">
-    <div class="modal-container" role="dialog" aria-modal="true">
-        <div class="modal-header">
-            <h3><i class="fa-solid fa-ban" style="color:#e11d48;"></i> Registrar botellones rechazados</h3>
-            <button type="button" class="modal-close" onclick="cerrarModalBotellonRechazado()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <form id="form-botellon-rechazado" onsubmit="guardarBotellonRechazadoModal(event)">
-            <div class="input-group">
-                <label>Cliente (opcional)</label>
-                <input type="text" id="rech-modal-cliente" list="clientes-datalist" maxlength="140" placeholder="Nombre del cliente o local...">
-            </div>
-            <div class="input-group">
-                <label>Cantidad de botellones rechazados *</label>
-                <input type="number" id="rech-modal-cantidad" min="1" step="1" value="1" required>
-            </div>
-            <div class="input-group">
-                <label>Motivo del rechazo *</label>
-                <select id="rech-modal-motivo" required>
-                    <option value="Roto o fisurado">Roto o fisurado</option>
-                    <option value="Sucio o contaminado">Sucio o contaminado</option>
-                    <option value="Olor a químicos / combustible">Olor a químicos / combustible</option>
-                    <option value="Otra marca / no retornable">Otra marca / no retornable</option>
-                    <option value="Cuello o tapa dañada">Cuello o tapa dañada</option>
-                    <option value="Otro">Otro motivo</option>
-                </select>
-            </div>
-            <div class="input-group">
-                <label>Detalle / observación</label>
-                <input type="text" id="rech-modal-nota" maxlength="160" placeholder="Ej. botellón rajado en la base o con olor a gasolina">
-            </div>
-            <button type="submit" class="btn-primary" id="btn-rech-modal-guardar" style="background: linear-gradient(135deg,#e11d48,#be123c);">
-                <i class="fa-solid fa-floppy-disk"></i> Guardar botellones rechazados
-            </button>
-            <div class="prestamo-help" style="margin-top:8px;"><i class="fa-solid fa-circle-info"></i> Este registro queda visible de inmediato en la sección <strong>Botellones</strong> del panel administrativo.</div>
-        </form>
-    </div>
-</div>
-
 <!-- ===== MODAL ELEGANTE DE CONFIRMACIÓN / ADVERTENCIA ===== -->
 <div id="modal-ui-dialog" class="modal-overlay" onclick="if (event.target === this) resolverUiDialogo(false)">
     <div class="modal-container ui-dialog-container" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-title">
@@ -2146,7 +2070,7 @@ let reporteFinalChofer = null;
 let solicitudDraftItems = [];
 let solicitudesChoferData = { lista: [], instalado: true, error: '' };
 let cajaChicaChoferData = { resumen: null, movimientos: [], instalado: true, error: '' };
-let botellonesRechazadosHoy = { total: 0, registros: [] };
+let botellonesRechazadosHoy = { acumulados: 0, devueltos: 0, pendientes: 0, registros: [] };
 
 const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
@@ -3626,15 +3550,9 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
     const totalBotellones = getTotalAguaCarrito();
     const minimoVacios = (esEntregado && tieneAgua) ? totalBotellones : 0;
     const vacios = (esEntregado && tieneAgua) ? (parseInt(document.getElementById('venta-vacios-recogidos').value) || 0) : 0;
-    const rechazados = parseInt(document.getElementById('venta-botellones-rechazados')?.value) || 0;
-    const motivoRechazo = rechazados > 0 ? obtenerMotivoRechazoVenta() : '';
 
     if (esEntregado && tieneAgua && vacios < minimoVacios) {
         return toast(`Regla de envases: debes recoger al menos ${minimoVacios} vacío(s) por los ${totalBotellones} botellón(es) vendidos. Solo administración puede autorizar una excepción.`, 'error', 7000);
-    }
-
-    if (rechazados > 0 && !motivoRechazo) {
-        return toast('Indica el detalle o motivo de los botellones rechazados.', 'warning', 5000);
     }
 
     if (esEntregado && metodoPago === 'Efectivo') {
@@ -3652,7 +3570,6 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         ];
         if (esEntregado) detallesVenta.push({ label: 'Pago', value: metodoPago });
         if (vacios > 0) detallesVenta.push({ label: 'Vacíos recogidos', value: `${vacios} ud.` });
-        if (rechazados > 0) detallesVenta.push({ label: 'Botellones rechazados', value: `${rechazados} ud. · ${motivoRechazo}` });
         const okVenta = await uiConfirmar({
             titulo: esEntregado ? 'Confirmar venta' : 'Confirmar registro',
             mensaje: 'Verifica el resumen antes de registrar:',
@@ -3711,18 +3628,17 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         if (error) throw error;
         if (!data.success) throw new Error(data.error || 'Error desconocido');
 
-        toast(`${estado} • ${fmtBs(data.total || totalCarrito)}${vacios > 0 ? ` • ${vacios} vacíos` : ''}${rechazados > 0 ? ` • ${rechazados} rechazado(s)` : ''}`, 'success');
+        toast(`${estado} • ${fmtBs(data.total || totalCarrito)}${vacios > 0 ? ` • ${vacios} vacíos` : ''}`, 'success');
 
         if (pedidoId) await marcarPedidoEntregado(pedidoId, esEntregado ? 'Entregado' : 'No entregado');
 
-        // ── GUARDAR PRECIO BASE, COMISIÓN MAYORISTA Y BOTELLONES RECHAZADOS ──
+        // ── GUARDAR PRECIO BASE Y COMISIÓN MAYORISTA EN EL DETALLE ──
         let llevaComisionMayorista = false;
-        let ultimaEntregaId = data?.entrega_id || data?.id || null;
         try {
             const updatesEntrega = construirActualizacionesEntrega(items, esEntregado);
             llevaComisionMayorista = updatesEntrega.some(u => u.comision_unitaria != null);
 
-            if (!ultimaEntregaId && (updatesEntrega.length || rechazados > 0)) {
+            if (updatesEntrega.length) {
                 const hace60s = new Date(Date.now() - 60000).toISOString();
                 const { data: ultimaEntrega } = await supabaseClient
                     .from('entregas')
@@ -3732,16 +3648,13 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
                     .order('created_at', { ascending: false })
                     .limit(1)
                     .maybeSingle();
-                ultimaEntregaId = ultimaEntrega?.id || null;
-            }
 
-            if (updatesEntrega.length) {
-                if (ultimaEntregaId) {
+                if (ultimaEntrega?.id) {
                     await Promise.all(updatesEntrega.map(u => {
                         const { producto_id, ...campos } = u;
                         return supabaseClient.from('entregas_detalles')
                             .update(campos)
-                            .eq('entrega_id', ultimaEntregaId)
+                            .eq('entrega_id', ultimaEntrega.id)
                             .eq('producto_id', producto_id);
                     }));
                 } else if (llevaComisionMayorista) {
@@ -3752,24 +3665,6 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
             console.warn('No se pudo guardar precio_base/comisión mayorista (¿ejecutaste la migración?):', errBase?.message);
             if (llevaComisionMayorista) {
                 toast('La venta se guardó, pero no se pudo guardar la comisión mayorista. Avisa al administrador.', 'warning', 6000);
-            }
-        }
-
-        if (rechazados > 0) {
-            try {
-                const { data: dataRech, error: errRech } = await supabaseClient.rpc('rpc_registrar_botellon_rechazado', {
-                    p_flota_id: unidadSeleccionadaId,
-                    p_cantidad: rechazados,
-                    p_motivo: motivoRechazo,
-                    p_cliente_nombre: nombreCliente,
-                    p_entrega_id: ultimaEntregaId,
-                    p_fecha: hoyISO()
-                });
-                if (errRech) throw errRech;
-                if (!dataRech?.success) throw new Error(dataRech?.error || 'No se pudo registrar el rechazo');
-            } catch (errRech) {
-                console.warn('No se pudieron registrar los botellones rechazados:', errRech);
-                toast(`La venta se guardó, pero no se pudo registrar el rechazo de ${rechazados} botellón(es): ${errRech.message || errRech}`, 'warning', 6500);
             }
         }
         // ────────────────────────────────────────────────────────────
@@ -3787,7 +3682,6 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         vaciosModoManual = false;
         setModoAuto();
         document.getElementById('venta-vacios-recogidos').value = 0;
-        resetRechazadosVenta();
         document.getElementById('venta-estado').value = 'Entregado';
         document.getElementById('venta-cliente-tipo').style.display = 'none';
         document.getElementById('venta-cliente-direccion').style.display = 'none';
@@ -3799,8 +3693,7 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         await Promise.all([
             buscarRutaActiva(),
             fetchHistorialVentasChofer(),
-            cargarClientesGlobales(),
-            cargarBotellonesRechazadosChofer()
+            cargarClientesGlobales()
         ]);
         await cargarClientesDeRuta();
         await cargarPedidosDeRuta();
@@ -6316,117 +6209,15 @@ function suscribirRealtime() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'botellones_movimientos' }, (payload) => {
             const fila = payload.new || payload.old || {};
             if (datosChoferLogueado && fila.chofer_id && fila.chofer_id !== datosChoferLogueado.id) return;
-            if (fila.tipo && fila.tipo !== 'Rechazado') return;
+            if (fila.tipo && !['Rechazado', 'Devolucion rechazado'].includes(fila.tipo)) return;
             programarRecarga('rechazados', () => cargarBotellonesRechazadosChofer());
         })
         .subscribe();
 }
 
 // ============================================
-// BOTELLONES RECHAZADOS (CHOFER)
+// BOTELLONES RECHAZADOS EN FÁBRICA / RECEPCIÓN (CHOFER)
 // ============================================
-function actualizarUIRechazadosVenta() {
-    const input = document.getElementById('venta-botellones-rechazados');
-    const cant = Math.max(0, parseInt(input?.value, 10) || 0);
-    if (input) input.value = cant;
-    const control = document.getElementById('rechazados-control');
-    const pill = document.getElementById('rechazados-pill');
-    const minus = document.getElementById('btn-rechazados-minus');
-    const detalles = document.getElementById('venta-rechazo-detalles');
-    if (control) control.classList.toggle('activo', cant > 0);
-    if (pill) pill.textContent = cant > 0 ? `${cant} rechazado${cant === 1 ? '' : 's'}` : 'Sin rechazos';
-    if (minus) minus.disabled = cant <= 0;
-    if (detalles) detalles.style.display = cant > 0 ? 'flex' : 'none';
-}
-
-function ajustarRechazadosVenta(delta) {
-    const input = document.getElementById('venta-botellones-rechazados');
-    if (!input) return;
-    const actual = parseInt(input.value, 10) || 0;
-    input.value = Math.max(0, actual + delta);
-    actualizarUIRechazadosVenta();
-}
-
-function resetRechazadosVenta() {
-    const input = document.getElementById('venta-botellones-rechazados');
-    const motivo = document.getElementById('venta-rechazo-motivo');
-    const nota = document.getElementById('venta-rechazo-nota');
-    if (input) input.value = 0;
-    if (motivo) motivo.value = 'Roto o fisurado';
-    if (nota) nota.value = '';
-    actualizarUIRechazadosVenta();
-}
-
-function construirMotivoRechazo(base, nota) {
-    const b = String(base || '').trim();
-    const n = String(nota || '').trim();
-    if (b === 'Otro') return n;
-    return n ? `${b}: ${n}` : b;
-}
-
-function obtenerMotivoRechazoVenta() {
-    const base = document.getElementById('venta-rechazo-motivo')?.value || '';
-    const nota = document.getElementById('venta-rechazo-nota')?.value || '';
-    return construirMotivoRechazo(base, nota);
-}
-
-function abrirModalBotellonRechazado() {
-    if (!datosChoferLogueado) return toast('Inicia sesión para registrar botellones rechazados.', 'warning');
-    const form = document.getElementById('form-botellon-rechazado');
-    if (form) form.reset();
-    const cantEl = document.getElementById('rech-modal-cantidad');
-    if (cantEl) cantEl.value = 1;
-    const cliEl = document.getElementById('rech-modal-cliente');
-    const clienteVenta = document.getElementById('venta-cliente')?.value?.trim() || '';
-    if (cliEl) cliEl.value = clienteVenta;
-    const modal = document.getElementById('modal-botellon-rechazado');
-    if (modal) modal.style.display = 'flex';
-}
-
-function cerrarModalBotellonRechazado() {
-    const modal = document.getElementById('modal-botellon-rechazado');
-    if (modal) modal.style.display = 'none';
-}
-
-async function guardarBotellonRechazadoModal(event) {
-    if (event) event.preventDefault();
-    if (!datosChoferLogueado) return toast('Sesión no iniciada.', 'error');
-    const btn = document.getElementById('btn-rech-modal-guardar');
-    const cliente = (document.getElementById('rech-modal-cliente')?.value || '').trim();
-    const cantidad = parseInt(document.getElementById('rech-modal-cantidad')?.value, 10) || 0;
-    const baseMotivo = document.getElementById('rech-modal-motivo')?.value || '';
-    const nota = document.getElementById('rech-modal-nota')?.value || '';
-    const motivo = construirMotivoRechazo(baseMotivo, nota);
-
-    if (cantidad <= 0) return toast('Ingresa una cantidad válida de botellones.', 'warning');
-    if (!motivo) return toast('Describe el motivo del botellón rechazado.', 'warning');
-
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
-    try {
-        const { data, error } = await supabaseClient.rpc('rpc_registrar_botellon_rechazado', {
-            p_flota_id: unidadSeleccionadaId || unidadActual?.id || null,
-            p_cantidad: cantidad,
-            p_motivo: motivo,
-            p_cliente_nombre: cliente || null,
-            p_entrega_id: null,
-            p_fecha: hoyISO()
-        });
-        if (error) throw error;
-        if (!data?.success) throw new Error(data?.error || 'No se pudo registrar');
-
-        cerrarModalBotellonRechazado();
-        toast(`Registrado: ${cantidad} botellón(es) rechazado(s). Total hoy: ${data.rechazados_hoy || cantidad}`, 'success', 4500);
-        await cargarBotellonesRechazadosChofer();
-    } catch (err) {
-        console.error('Error registrando botellón rechazado:', err);
-        toast(`No se pudo registrar: ${err.message || err}`, 'error', 6000);
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar botellones rechazados';
-    }
-}
-
 async function cargarBotellonesRechazadosChofer() {
     if (!datosChoferLogueado) return;
     try {
@@ -6435,8 +6226,13 @@ async function cargarBotellonesRechazadosChofer() {
         });
         if (error) throw error;
         if (!data?.success) throw new Error(data?.error || 'Respuesta inválida');
+        const acumulados = Number(data.rechazados_acumulados ?? data.total_rechazados ?? 0);
+        const devueltos = Number(data.rechazados_devueltos ?? 0);
+        const pendientes = Number(data.rechazados_pendientes ?? Math.max(0, acumulados - devueltos));
         botellonesRechazadosHoy = {
-            total: Number(data.total_rechazados || 0),
+            acumulados,
+            devueltos,
+            pendientes,
             registros: Array.isArray(data.registros) ? data.registros : []
         };
         renderBotellonesRechazadosChofer();
@@ -6448,25 +6244,55 @@ async function cargarBotellonesRechazadosChofer() {
 
 function renderBotellonesRechazadosChofer() {
     const countEl = document.getElementById('rechazados-hoy-count');
+    const acumEl = document.getElementById('rech-chofer-acum');
+    const devEl = document.getElementById('rech-chofer-dev');
+    const pendEl = document.getElementById('rech-chofer-pend');
     const listaEl = document.getElementById('rechazados-hoy-lista');
-    const total = Number(botellonesRechazadosHoy?.total || 0);
+    const alertaRuta = document.getElementById('ruta-rechazados-alert');
+
+    const acumulados = Number(botellonesRechazadosHoy?.acumulados || 0);
+    const devueltos = Number(botellonesRechazadosHoy?.devueltos || 0);
+    const pendientes = Number(botellonesRechazadosHoy?.pendientes ?? Math.max(0, acumulados - devueltos));
     const registros = botellonesRechazadosHoy?.registros || [];
-    if (countEl) countEl.textContent = total;
+
+    if (countEl) {
+        countEl.textContent = `${pendientes} pendiente${pendientes === 1 ? '' : 's'}`;
+        countEl.style.background = pendientes > 0 ? '#e11d48' : '#047857';
+    }
+    if (acumEl) acumEl.textContent = acumulados;
+    if (devEl) devEl.textContent = devueltos;
+    if (pendEl) {
+        pendEl.textContent = pendientes;
+        pendEl.style.color = pendientes > 0 ? '#be123c' : '#047857';
+    }
+
+    if (alertaRuta) {
+        if (pendientes > 0) {
+            alertaRuta.style.display = 'block';
+            alertaRuta.innerHTML = `<i class="fa-solid fa-ban"></i> Tienes <strong>${pendientes} botellón(es) rechazado(s)</strong> pendiente(s) por devolver a fábrica (${acumulados} rechazados − ${devueltos} devueltos). <span style="text-decoration:underline;font-weight:800;">Ver detalle</span>`;
+        } else {
+            alertaRuta.style.display = 'none';
+        }
+    }
+
     if (!listaEl) return;
     if (!registros.length) {
-        listaEl.innerHTML = '<div style="font-size:0.75rem; color:#9f1239; opacity:0.8;">Sin botellones rechazados registrados hoy.</div>';
+        listaEl.innerHTML = '<div style="font-size:0.75rem; color:#9f1239; opacity:0.8;">Sin botellones rechazados registrados.</div>';
         return;
     }
     listaEl.innerHTML = registros.map(r => {
+        const esDevolucion = r.tipo === 'Devolucion rechazado' || r.direccion === 'Devolucion rechazo';
+        const fecha = r.fecha ? String(r.fecha).slice(0, 10).split('-').reverse().join('/') : '';
         const hora = r.created_at ? formatTime(r.created_at) : '';
-        const cliente = r.cliente_nombre ? `<strong>${esc(r.cliente_nombre)}</strong>` : '<strong>Sin cliente</strong>';
-        const motivo = esc(r.motivo || 'Rechazado');
-        return `<div class="rechazo-item-row">
+        const titulo = esDevolucion ? 'Devolución de rechazado' : 'Rechazado al recibir';
+        const ruta = r.flota_nombre ? ` · ${esc(r.flota_nombre)}` : '';
+        const motivo = esc(r.motivo || titulo);
+        return `<div class="rechazo-item-row ${esDevolucion ? 'devolucion' : ''}">
             <div style="min-width:0; flex:1;">
-                <div style="color:#881337;">${cliente}${hora ? ` <span style="opacity:.65;font-size:.66rem;">· ${hora}</span>` : ''}</div>
-                <div style="color:#9f1239; font-size:.7rem; margin-top:2px;">${motivo}</div>
+                <div style="color:${esDevolucion ? '#065f46' : '#881337'};"><strong>${titulo}</strong>${ruta}${fecha || hora ? ` <span style="opacity:.65;font-size:.66rem;">· ${[fecha, hora].filter(Boolean).join(' ')}</span>` : ''}</div>
+                <div style="color:${esDevolucion ? '#047857' : '#9f1239'}; font-size:.7rem; margin-top:2px;">${motivo}</div>
             </div>
-            <span class="rechazo-qty-badge">${Number(r.cantidad || 0)} ud.</span>
+            <span class="rechazo-qty-badge ${esDevolucion ? 'devolucion' : ''}">${esDevolucion ? '−' : '+'}${Number(r.cantidad || 0)} ud.</span>
         </div>`;
     }).join('');
 }
@@ -6492,7 +6318,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             cerrarModalSolicitudProducto();
-            cerrarModalBotellonRechazado();
             cerrarModalClientesPicker();
             cerrarReporteFinalChofer();
         }
