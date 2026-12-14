@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal enabledelayedexpansion
 
-cd /d "%~dp0"
+cd /d "%~dp0" || exit /b 1
 set "NO_PAUSE=0"
 set "MSG="
 for %%A in (%*) do (
@@ -77,8 +77,11 @@ if "!BRANCH!"=="" set "BRANCH=main"
 if "!BRANCH!"=="HEAD" set "BRANCH=main"
 
 if exist "AguaPanel (9).html" (
-    copy /Y "AguaPanel (9).html" "index.html" >nul
+    copy /Y "AguaPanel (9).html" "index.html" >nul || goto :error_jornada
 )
+
+call :validar_jornada
+if errorlevel 1 goto :error_jornada
 
 where gh >nul 2>&1
 if not errorlevel 1 (
@@ -150,6 +153,8 @@ if not errorlevel 1 (
     )
 )
 
+call :validar_jornada
+if errorlevel 1 goto :error_jornada
 echo [4/5] Subiendo cambios a origin (!ORIGIN_URL!)...
 git push -u origin "!BRANCH!"
 if errorlevel 1 (
@@ -178,7 +183,7 @@ if errorlevel 1 (
 echo.
 echo [5/5] Sincronizando AquaPanel y Chofer en !APP_REPO_URL!...
 set "APP_TMP=%TEMP%\aguapanel_sync_app_%RANDOM%"
-if exist "!APP_TMP!" rmdir /s /q "!APP_TMP!"
+if exist "!APP_TMP!" goto :error_app
 git clone --depth 1 --branch "!APP_BRANCH!" "!APP_REPO_URL!" "!APP_TMP!"
 if errorlevel 1 (
     echo [ERROR] No se pudo clonar !APP_REPO_URL!.
@@ -186,13 +191,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if exist "AguaPanel (9).html" copy /Y "AguaPanel (9).html" "!APP_TMP!\AguaPanel.html" >nul
-if exist "Chofer (8).html" copy /Y "Chofer (8).html" "!APP_TMP!\Chofer.html" >nul
-if exist "agua-guia.css" copy /Y "agua-guia.css" "!APP_TMP!\agua-guia.css" >nul
-if exist "agua-guia.js" copy /Y "agua-guia.js" "!APP_TMP!\agua-guia.js" >nul
-if exist "botellones_chofer.sql" copy /Y "botellones_chofer.sql" "!APP_TMP!\botellones_chofer.sql" >nul
+copy /Y "AguaPanel (9).html" "!APP_TMP!\AguaPanel.html" >nul || goto :error_app
+copy /Y "Chofer (8).html" "!APP_TMP!\Chofer.html" >nul || goto :error_app
+for %%F in (agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql) do (
+    copy /Y "%%F" "!APP_TMP!\%%F" >nul || goto :error_app
+)
 
-pushd "!APP_TMP!"
+pushd "!APP_TMP!" || goto :error_app
 where gh >nul 2>&1
 if not errorlevel 1 (
     call :config_gh_helper
@@ -200,7 +205,11 @@ if not errorlevel 1 (
 if not "!GIT_USER!"=="" git config user.name "!GIT_USER!"
 if not "!GIT_EMAIL!"=="" git config user.email "!GIT_EMAIL!"
 
-git add AguaPanel.html Chofer.html agua-guia.css agua-guia.js botellones_chofer.sql
+git add AguaPanel.html Chofer.html agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql
+if errorlevel 1 (
+    popd
+    goto :error_app
+)
 git diff --cached --quiet
 if errorlevel 1 (
     git commit -m "!MSG!"
@@ -229,6 +238,8 @@ rmdir /s /q "!APP_TMP!" >nul 2>&1
 :push_ok
 echo.
 echo ============================================
+echo   Supabase requiere ejecutar liquidacion_diaria_chofer.sql una vez.
+echo   Este BAT solo publica los archivos.
 echo   LISTO: Cambios subidos a GitHub
 echo   - origin: !ORIGIN_URL! (!BRANCH!)
 echo   - App:    !APP_REPO_URL! (!APP_BRANCH!)
@@ -243,3 +254,31 @@ git config --local --add credential.helper ""
 git config --local --add credential.helper "!gh auth git-credential"
 endlocal
 exit /b 0
+
+
+:validar_jornada
+for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_diaria_chofer.sql" "scripts\test-jornada.mjs") do (
+    if not exist "%%~F" (
+        echo [ERROR] Falta %%~F
+        exit /b 1
+    )
+)
+findstr /L /C:"rpc_jornada_chofer" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
+where node >nul 2>&1
+if errorlevel 1 (
+    echo [AVISO] Sin Node.js se omiten las pruebas de jornada.
+    exit /b 0
+)
+node "scripts\test-jornada.mjs" || exit /b 1
+echo [OK] Liquidacion diaria verificada localmente.
+exit /b 0
+
+:error_jornada
+echo [ERROR] No se pudo verificar la liquidacion diaria. Se detuvo la publicacion.
+if "!NO_PAUSE!"=="0" pause
+exit /b 1
+
+:error_app
+echo [ERROR] No se pudo preparar App.git. Revisa la carpeta "!APP_TMP!".
+if "!NO_PAUSE!"=="0" pause
+exit /b 1

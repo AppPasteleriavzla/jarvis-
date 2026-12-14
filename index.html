@@ -2031,6 +2031,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                 Descontar lo ya liquidado en cortes anteriores (empezar desde último corte)
             </label>
             <div id="liq-semanal-aviso-sql" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:8px; background:#eff6ff; border-left:3px solid #2563eb; color:#1e40af; font-size:0.76rem;"></div>
+            <div id="liq-diarias" style="font-size:.82rem;line-height:1.6;margin-bottom:14px;overflow-wrap:anywhere"></div>
             <div id="liq-semanal-totales" class="modal-stat" style="margin-bottom:10px;"></div>
             <div id="liq-semanal-lista" style="display:flex; flex-direction:column; gap:10px;">
                 <div class="loading-text">Calculando liquidación...</div>
@@ -4397,12 +4398,48 @@ function setRangoLiquidacionPreset(preset, recargar = true) {
     if (recargar) cargarLiquidacionSemanal();
 }
 
+
+let consultaDiaria = 0;
+async function cargarDeclaracionesDiarias(desde,hasta) {
+    const cont = document.getElementById('liq-diarias');
+    const turno = ++consultaDiaria;
+    cont.textContent = 'Consultando declaraciones diarias…';
+    try {
+        const {data,error} = await supabaseClient.from('liquidaciones_diarias')
+            .select('dia,nombre,resumen,efectivo,vacios,nota,creado')
+            .gte('dia',desde).lte('dia',hasta).order('creado',{ascending:false});
+        if (turno !== consultaDiaria) return;
+        if (error) throw error;
+        cont.innerHTML = '<b>Declaraciones diarias de choferes ('+data.length+')</b>'+
+            '<p style="margin:5px 0">El filtro de pendientes se aplica al corte semanal. Estas declaraciones no confirman la recepción de dinero.</p>'+
+            data.map(d=>{
+                const r = d.resumen;
+                const dif = Math.round(d.efectivo*100)-Math.round(r.esperado*100);
+                const envases = d.vacios-r.vacios;
+                const detalle = dif || envases ? 'Diferencia de '+fmtBs(dif/100)+' y '+(envases>0?'+':'')+envases+' vacíos' : 'Sin diferencias';
+                return '<details style="border-top:1px solid #cbd5e1;padding:9px 0"><summary style="cursor:pointer;font-weight:700">'+
+                    esc(d.nombre)+' · '+d.dia.split('-').reverse().join('/')+' · '+fmtBs(d.efectivo)+' · <span style="color:'+
+                    (dif||envases?'#92400e':'#047857')+'">'+detalle+'</span></summary>'+
+                    'Efectivo esperado '+fmtBs(r.esperado)+' · Declarado '+fmtBs(d.efectivo)+
+                    '<br>Vacíos registrados '+r.vacios+' · Declarados '+d.vacios+
+                    '<br>Ventas en efectivo '+fmtBs(r.efectivo)+' + abonos '+fmtBs(r.abonos)+' − gastos '+fmtBs(r.gastos)+
+                    '<br>QR '+fmtBs(r.qr)+' · Transferencia '+fmtBs(r.transferencia)+' · Crédito '+fmtBs(r.credito)+
+                    (d.nota?'<br>Observación de '+esc(d.nombre)+' — '+esc(d.nota):'')+'</details>';
+            }).join('');
+    } catch(error) {
+        if (turno === consultaDiaria) cont.textContent = ['PGRST205','42P01'].includes(error.code)
+            ? 'Para activar las declaraciones diarias ejecuta liquidacion_diaria_chofer.sql en Supabase.'
+            : 'No se pudieron consultar las declaraciones diarias. Vuelve a cargar el periodo.';
+    }
+}
+
 async function cargarLiquidacionSemanal() {
     const lista = document.getElementById('liq-semanal-lista');
     const totEl = document.getElementById('liq-semanal-totales');
     const avisoSql = document.getElementById('liq-semanal-aviso-sql');
     const desde = document.getElementById('liq-desde')?.value || hoyISO();
     const hasta = document.getElementById('liq-hasta')?.value || hoyISO();
+    cargarDeclaracionesDiarias(desde,hasta);
     const soloPendiente = document.getElementById('liq-solo-pendiente')?.checked !== false;
 
     if (lista) lista.innerHTML = '<div class="loading-text">Calculando liquidación por chofer...</div>';

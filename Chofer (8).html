@@ -1089,7 +1089,19 @@
             background: linear-gradient(135deg, #ef4444, #b91c1c);
             box-shadow: 0 12px 24px -14px rgba(185,28,28,.85);
         }
-    </style>
+    
+#jornada {margin:0 0 12px;background:white;border:1px solid #0369a1;border-radius:14px;overflow:hidden;font-size:.84rem;color:#18364b}
+#jornada summary {padding:15px;background:#0369a1;color:white;cursor:pointer;font-weight:800}
+#jornada [hidden]{display:none}
+#jornada p,#j-estado,#j-diferencia {line-height:1.5;margin:12px 0}
+#j-estado,#j-resumen,#j-form {padding:0 14px;overflow-wrap:anywhere}
+#j-resumen div {display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-variant-numeric:tabular-nums}
+#j-resumen .saldo {border-top:1px dashed #0369a1;margin-top:6px;padding:12px 6px;background:#e0f2fe;color:#0369a1;font-weight:800}
+#j-form label {display:block;margin-top:12px;font-weight:700}
+#j-form input,#j-form textarea {display:block;margin-top:5px;padding:10px;width:100%;border:1px solid #849bad;border-radius:8px;font:inherit;font-size:16px}
+#j-diferencia {color:#92400e;font-weight:700}
+#j-form,#j-resumen:not(:empty){padding-bottom:14px}
+</style>
 </head>
 <body>
 
@@ -1570,6 +1582,20 @@
             </div>
         </div>
 
+        <details id="jornada" ontoggle="if(this.open) consultarJornada()">
+            <summary><i class="fa-solid fa-cash-register"></i> <span id="j-titulo">Liquidar mi jornada</span></summary>
+            <div id="j-estado" role="status"></div>
+            <button type="button" class="reporte-final-link" id="j-reintentar" hidden onclick="consultarJornada()">Actualizar liquidación</button>
+            <div id="j-resumen"></div>
+            <form id="j-form" hidden oninput="compararJornada()" onsubmit="enviarJornada(event)">
+                <label>Efectivo contado (Bs)<input required type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal" id="j-efectivo"></label>
+                <label>Vacíos que devuelvo<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
+                <div id="j-diferencia" aria-live="polite"></div>
+                <label>Observación<textarea id="j-nota" maxlength="500" rows="2"></textarea></label>
+                <p>Al confirmar se cierran las entregas, los abonos y los gastos de hoy. Administración revisará tu declaración.</p>
+                <button type="submit" id="j-enviar" class="btn-primary">Confirmar liquidación</button>
+            </form>
+        </details>
         <button type="button" class="reporte-final-link" onclick="abrirReporteFinalChofer()">
             <i class="fa-solid fa-file-invoice-dollar"></i> Ver mi reporte final del día
         </button>
@@ -2434,7 +2460,7 @@ async function procesarLogin(codigo, esAutomatico = false) {
             cargarClientesGlobales(),
             buscarRutaActiva()
         ]);
-        await fetchHistorialVentasChofer();
+        await Promise.all([fetchHistorialVentasChofer(), consultarJornada()]);
         await cargarGastosChofer();
         await cargarClientesDeRuta();
         await cargarPedidosDeRuta();
@@ -2466,7 +2492,7 @@ async function cerrarSesion(preguntar = true) {
     if (preguntar) {
         const ok = await uiConfirmar({
             titulo: 'Cerrar sesión',
-            mensaje: '¿Seguro que quieres salir de tu turno en la app?',
+            mensaje: jornadaCerrada() ? 'La jornada ya está liquidada. ¿Salir?' : 'Salir no liquida la jornada. Si terminaste, ve a Historial y pulsa Liquidar mi jornada. ¿Salir de todos modos?',
             icono: 'fa-right-from-bracket',
             tono: 'danger',
             textoConfirmar: 'Cerrar sesión',
@@ -3393,6 +3419,7 @@ document.getElementById('form-venta-chofer').addEventListener('submit', async (e
 function cerrarModalFlujo() { document.getElementById('modal-flujo-cliente').style.display = 'none'; }
 
 async function ejecutarVentaConClienteNuevo() {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     if (ventaEnProceso) return;
     const clienteNombre = document.getElementById('flujo-nuevo-nombre').innerText;
     const telefono = document.getElementById('flujo-nuevo-telefono').value.trim();
@@ -3478,6 +3505,7 @@ async function ejecutarVentaConClienteNuevo() {
 }
 
 async function ejecutarVentaLibreSinCliente() {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     if (ventaEnProceso) return;
     const clienteNombre = document.getElementById('flujo-nuevo-nombre').innerText.trim() || 'Varios';
     const estado = document.getElementById('venta-estado').value;
@@ -3536,6 +3564,7 @@ async function ejecutarVentaLibreSinCliente() {
 }
 
 async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirConfirmacion = false, pedidoId = null) {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     if (ventaEnProceso) return;
     const btn = document.getElementById('btn-submit-venta');
     const debug = document.getElementById('debug-error-venta');
@@ -3928,6 +3957,7 @@ function venderPedido(pedidoId) {
 }
 
 async function marcarPedidoNoEntregado(pedidoId) {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     const pedido = pedidosGlobal.find(p => String(p.id) === String(pedidoId));
     if (!pedido) return;
     const nombre = pedido.clientes?.nombre || 'este cliente';
@@ -3983,6 +4013,7 @@ function cerrarModalAbonoChofer() {
 }
 
 async function registrarAbonoChofer() {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     if (!clienteAbonoActual) return;
     const btn = document.getElementById('btn-abono-chofer');
     const monto = parseFloat(document.getElementById('abono-chofer-monto').value);
@@ -4073,6 +4104,77 @@ async function registrarAbonoChofer() {
 // ============================================
 // HISTORIAL
 // ============================================
+
+const jornadaEl = id => document.getElementById('j-' + id);
+let resumenJornada, diaLiquidado, enviandoJornada = false;
+function jornadaCerrada() {
+    return diaLiquidado === new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'});
+}
+
+function compararJornada() {
+    const efectivo = jornadaEl('efectivo').valueAsNumber;
+    const vacios = jornadaEl('vacios').valueAsNumber;
+    const centavos = Math.round(efectivo*100) - Math.round(resumenJornada.esperado*100);
+    const envases = vacios - resumenJornada.vacios;
+    const diferencias = [];
+    if (centavos) diferencias.push((centavos < 0 ? 'Faltan ' : 'Sobran ') + fmtBs(Math.abs(centavos)/100));
+    if (envases) diferencias.push('Diferencia de vacíos ' + (envases>0?'+':'') + envases);
+    jornadaEl('nota').required = diferencias.length > 0;
+    jornadaEl('diferencia').textContent = diferencias.length
+        ? diferencias.join(' · ') + '. Explica la diferencia.'
+        : Number.isFinite(efectivo + vacios) ? 'El efectivo y los vacíos coinciden.' : '';
+}
+
+function pintarJornada(data) {
+    const r = data.resumen;
+    if (resumenJornada?.dia !== r.dia) jornadaEl('form').reset();
+    resumenJornada = r;
+    diaLiquidado = data.creado ? r.dia : null;
+    jornadaEl('titulo').textContent = data.creado ? 'Jornada liquidada' : 'Liquidar mi jornada';
+    jornadaEl('estado').textContent = r.dia.split('-').reverse().join('/') + ' · ' +
+        (data.creado ? 'Declaración enviada a administración.' : 'Revisa los movimientos registrados en el sistema.');
+    const filas = [
+        ['Ventas ('+r.entregas+')',fmtBs(r.ventas)],['QR',fmtBs(r.qr)],['Transferencia',fmtBs(r.transferencia)],
+        ['Crédito',fmtBs(r.credito)],['Ventas en efectivo',fmtBs(r.efectivo)],['+ Abonos en efectivo',fmtBs(r.abonos)],
+        ['− Gastos en efectivo',fmtBs(r.gastos)],['Vacíos registrados',r.vacios],['Efectivo a rendir',fmtBs(r.esperado)]
+    ];
+    if (data.creado) filas.push(['Efectivo declarado',fmtBs(data.efectivo)],['Vacíos declarados',data.vacios],
+        ['Diferencia de efectivo',fmtBs(data.efectivo-r.esperado)],['Diferencia de vacíos',data.vacios-r.vacios]);
+    jornadaEl('resumen').innerHTML = filas.map(([k,v]) => '<div class="'+(k==='Efectivo a rendir'?'saldo':'')+'"><span>'+k+'</span><b>'+esc(String(v))+'</b></div>').join('') +
+        (data.nota ? '<p>'+esc(data.nota)+'</p>' : '');
+    jornadaEl('form').hidden = !!data.creado;
+    if (!data.creado) compararJornada();
+}
+
+async function consultarJornada(params = {}) {
+    if (enviandoJornada) return;
+    enviandoJornada = true;
+    jornadaEl('form').hidden = jornadaEl('reintentar').hidden = true;
+    jornadaEl('resumen').textContent = '';
+    jornadaEl('estado').textContent = params.p_resumen ? 'Registrando liquidación…' : 'Consultando movimientos…';
+    try {
+        const {data,error} = await supabaseClient.rpc('rpc_jornada_chofer',params);
+        if (error) throw error;
+        pintarJornada(data);
+    } catch (err) {
+        jornadaEl('estado').textContent = err.code === 'PGRST202' ? 'Administración debe activar la liquidación diaria en Supabase.'
+            : err.code === 'P0001' ? err.message : 'No se pudo verificar la liquidación. Comprueba tu conexión y actualiza.';
+        jornadaEl('reintentar').hidden = false;
+    } finally { enviandoJornada = false; }
+}
+
+async function enviarJornada(event) {
+    event.preventDefault();
+    if (enviandoJornada || jornadaEl('form').hidden) return;
+    compararJornada();
+    if (!jornadaEl('form').reportValidity()) return;
+    const params = {p_resumen:resumenJornada, p_efectivo:jornadaEl('efectivo').valueAsNumber,
+        p_vacios:jornadaEl('vacios').valueAsNumber,p_nota:jornadaEl('nota').value.trim()};
+    if (confirm('¿Cerrar la jornada con '+fmtBs(params.p_efectivo)+' y '+params.p_vacios+' vacíos? No podrás modificar esta declaración.')) {
+        await consultarJornada(params);
+    }
+}
+
 function calcularComisionesChofer(entregas) {
     const porProducto = new Map();
     let total = 0;
@@ -4677,6 +4779,7 @@ function esErrorColumnaGasto(err) {
 }
 
 async function guardarGasto() {
+    if (jornadaCerrada()) return toast('Jornada liquidada. Contacta a administración.', 'warning');
     if (!datosChoferLogueado) {
         toast('Inicia sesión para registrar gastos.', 'warning');
         return;
