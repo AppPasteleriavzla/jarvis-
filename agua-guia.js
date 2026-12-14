@@ -86,6 +86,12 @@
       tips: ['Registra el préstamo apenas el equipo sale.', 'La pestaña Por aprobar concentra lo que pidió el chofer.'],
       mision: 'prestamo',
     },
+    botellones: {
+      label: 'Botellones', icono: 'fa-bottle-water', perm: 'botellones.ver',
+      desc: 'Saldo de botellones vacíos en poder de cada chofer, con el detalle de ventas, devoluciones, ajustes y pérdidas.',
+      tips: ['Los vacíos de cada venta se registran solos.', 'Usa Registrar movimiento para devoluciones a planta, ajustes o pérdidas.', 'El saldo por chofer debe coincidir con el conteo físico al cerrar ruta.'],
+      mision: null,
+    },
     reportes: {
       label: 'Reportes', icono: 'fa-chart-bar', perm: 'dashboard.estadisticas',
       desc: 'Reportes históricos, ventas por camioneta/chofer, top de productos, cobranza y exportación.',
@@ -280,6 +286,7 @@
     mapa: ['mapa', 'gps', 'ubicacion', 'ubicación'],
     entregas: ['entregas', 'entrega', 'historial'],
     prestamos: ['prestamos', 'préstamos', 'prestamo', 'préstamo'],
+    botellones: ['botellones', 'botellon', 'botellón', 'vacios', 'vacíos', 'envases'],
     reportes: ['reportes', 'reporte', 'estadisticas', 'estadísticas'],
     finanzas: ['finanzas', 'caja', 'ganancia', 'efectivo'],
     gastos: ['gastos', 'gasto', 'egresos'],
@@ -1266,14 +1273,38 @@
     S.ia.estado = 'probando';
     pintarIA();
     try {
-      const datos = await invokeIA({ action: 'ping' });
+      let datos = await invokeIA({ action: 'ping' });
+      let viaChat = false;
+      // Algunos modelos de razonamiento no devuelven texto en una prueba
+      // ultracorta. Si el ping viene vacío, probamos el camino real de chat.
+      if (!datos?.success && ['GROQ_EMPTY', 'TIMEOUT', 'GROQ_ERROR'].includes(datos?.code)) {
+        try {
+          const chat = await invokeIA({
+            action: 'chat',
+            message: 'Responde solo: OK',
+            context: contextoIA(),
+          });
+          if (chat?.success) {
+            datos = {
+              ...chat,
+              ok: true,
+              success: true,
+              sample: 'OK',
+              model: chat.model || datos.model,
+              latencyMs: chat.latencyMs,
+              pingFallback: true,
+            };
+            viaChat = true;
+          }
+        } catch (_) { /* se conserva el error original */ }
+      }
       S.ia.ultimaPrueba = Date.now();
       S.ia.error = datos?.success ? '' : (datos?.code || 'sin respuesta');
       S.ia.modelo = datos?.model || S.ia.modelo;
       S.ia.estado = datos?.success ? 'ok' : datos?.code === 'NO_KEY' ? 'sinClave' : 'local';
       pintarIA();
       if (datos?.success) {
-        const mensaje = `IA conectada: ${datos.model} · ${datos.latencyMs} ms · respuesta «${datos.sample}»`;
+        const mensaje = `IA conectada: ${datos.model} · ${datos.latencyMs} ms · respuesta «${datos.sample}»${viaChat ? ' (verificada con chat)' : ''}`;
         toast(mensaje, 7000);
         console.info('[Jarvis]', mensaje, datos);
       } else {
@@ -1863,7 +1894,7 @@
       return;
     }
     if (esNavegacion(q) && !pantalla) {
-      responder('¿A qué sección quieres ir? Puedo abrir Inicio, Productos, Clientes, Pedidos, Solicitudes, Rutas, Fábrica, Flota, Mapa, Entregas, Préstamos, Reportes, Finanzas, Gastos o Caja Chica.', {
+      responder('¿A qué sección quieres ir? Puedo abrir Inicio, Productos, Clientes, Pedidos, Solicitudes, Rutas, Fábrica, Flota, Mapa, Entregas, Préstamos, Botellones, Reportes, Finanzas, Gastos o Caja Chica.', {
         voz: '¿A qué sección quieres ir?',
         acciones: [
           { label: 'Inicio', texto: 'Abre inicio' },

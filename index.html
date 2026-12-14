@@ -766,6 +766,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
         <div class="nav-item" onclick="switchScreen('mapa', this)"><i class="fa-solid fa-satellite-dish"></i><span>Mapa</span></div>
         <div class="nav-item" onclick="switchScreen('entregas', this)"><i class="fa-solid fa-clock-rotate-left"></i><span>Entregas</span></div>
         <div class="nav-item" onclick="switchScreen('prestamos', this)"><i class="fa-solid fa-hand-holding-droplet"></i><span>Préstamos</span></div>
+        <div class="nav-item" onclick="switchScreen('botellones', this)"><i class="fa-solid fa-bottle-water"></i><span>Botellones</span></div>
         <div class="nav-item" onclick="switchScreen('reportes', this)"><i class="fa-solid fa-chart-bar"></i><span>Reportes</span></div>
         <div class="nav-item" onclick="switchScreen('finanzas', this)"><i class="fa-solid fa-wallet"></i><span>Finanzas</span></div>
         <div class="nav-item" onclick="switchScreen('gastos', this)"><i class="fa-solid fa-receipt"></i><span>Gastos</span></div>
@@ -1558,6 +1559,79 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
         </div>
     </div>
 
+    <!-- BOTELLONES POR CHOFER -->
+    <div id="screen-botellones" class="screen">
+        <div class="section-header">
+            <h2 class="section-title"><i class="fa-solid fa-bottle-water" style="color: var(--primary);"></i> Botellones por chofer</h2>
+            <span class="section-badge" id="botellones-badge">Control de vacíos</span>
+        </div>
+        <div class="info-block">
+            <i class="fa-solid fa-circle-info"></i>
+            Los vacíos recogidos en cada venta se registran automáticamente. Aquí ves el saldo por chofer y registras devoluciones a planta, ajustes, pérdidas o inventario inicial. Es independiente del stock de fábrica y de los préstamos de equipos a clientes.
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom: 14px;">
+            <div class="kpi-card featured">
+                <div class="kpi-top"><span class="kpi-title">Vacíos en poder de choferes</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-bottle-water"></i></div></div>
+                <div class="kpi-value" id="bot-kpi-saldo">0</div>
+                <div class="kpi-trend"><i class="fa-solid fa-people-carry-box"></i> Saldo actual</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-title">Recibidos en el periodo</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-arrow-down"></i></div></div>
+                <div class="kpi-value" id="bot-kpi-recibidos">0</div>
+                <div class="kpi-trend" style="color:#047857;background:#dcfce7;"><i class="fa-solid fa-cart-shopping"></i> Por ventas</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-title">Devueltos a planta</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-arrow-up"></i></div></div>
+                <div class="kpi-value" id="bot-kpi-devueltos">0</div>
+                <div class="kpi-trend"><i class="fa-solid fa-industry"></i> En el periodo</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top"><span class="kpi-title">Pérdidas / ajustes</span><div class="kpi-icon-wrapper"><i class="fa-solid fa-sliders"></i></div></div>
+                <div class="kpi-value" id="bot-kpi-ajustes">0</div>
+                <div class="kpi-trend" id="bot-kpi-ajustes-sub"><i class="fa-solid fa-triangle-exclamation"></i> Neto del periodo</div>
+            </div>
+        </div>
+
+        <div class="form-card" style="margin-bottom: 14px;">
+            <div class="form-title" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                <span><i class="fa-solid fa-users"></i> Saldo por chofer</span>
+                <button type="button" class="btn-primary" id="bot-btn-registrar" style="width:auto; margin:0; padding:10px 16px;" onclick="abrirModalBotellon()"><i class="fa-solid fa-plus"></i> Registrar movimiento</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>Chofer</th><th>Flota / ruta</th><th>Recibidos</th><th>Devueltos</th><th>Ajustes</th><th>Pérdidas</th><th>Saldo actual</th><th>Último mov.</th><th></th></tr></thead>
+                    <tbody id="botellones-choferes-tbody"><tr><td colspan="9" class="loading-text">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <div class="form-title"><i class="fa-solid fa-clock-rotate-left"></i> Movimientos</div>
+            <div class="aq-history-controls" style="margin-bottom: 12px;">
+                <label>Desde<input type="date" id="bot-filtro-desde"></label>
+                <label>Hasta<input type="date" id="bot-filtro-hasta"></label>
+                <label>Chofer<select id="bot-filtro-chofer"><option value="">Todos</option></select></label>
+                <label>Tipo<select id="bot-filtro-tipo">
+                    <option value="">Todos</option>
+                    <option value="Venta">Ventas</option>
+                    <option value="Devolucion">Devoluciones</option>
+                    <option value="Ajuste">Ajustes</option>
+                    <option value="Perdida">Pérdidas</option>
+                    <option value="Inventario inicial">Inventario inicial</option>
+                </select></label>
+                <button type="button" class="btn-outline" onclick="cargarBotellonesAdmin()"><i class="fa-solid fa-filter"></i> Filtrar</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>Fecha</th><th>Chofer</th><th>Tipo</th><th>Movimiento</th><th>Cantidad</th><th>Motivo / venta</th><th>Registrado por</th><th></th></tr></thead>
+                    <tbody id="botellones-movimientos-tbody"><tr><td colspan="8" class="loading-text">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+            <div id="botellones-total" class="loading-text" style="margin-top: 8px;"></div>
+        </div>
+    </div>
+
     <!-- SOLICITUDES DE PRODUCTO -->
     <div id="screen-solicitudes" class="screen">
         <div class="section-header">
@@ -1674,6 +1748,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
     <div class="nav-item" onclick="switchScreen('mapa', this)"><i class="fa-solid fa-satellite-dish"></i><span>Mapa</span></div>
     <div class="nav-item" onclick="switchScreen('entregas', this)"><i class="fa-solid fa-clock-rotate-left"></i><span>Entregas</span></div>
     <div class="nav-item" onclick="switchScreen('prestamos', this)"><i class="fa-solid fa-hand-holding-droplet"></i><span>Préstamos</span></div>
+    <div class="nav-item" onclick="switchScreen('botellones', this)"><i class="fa-solid fa-bottle-water"></i><span>Botellones</span></div>
     <div class="nav-item" onclick="switchScreen('reportes', this)"><i class="fa-solid fa-chart-bar"></i><span>Reportes</span></div>
     <div class="nav-item" onclick="switchScreen('finanzas', this)"><i class="fa-solid fa-wallet"></i><span>Finanzas</span></div>
     <div class="nav-item" onclick="switchScreen('gastos', this)"><i class="fa-solid fa-receipt"></i><span>Gastos</span></div>
@@ -2236,6 +2311,38 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
     </div>
 </div>
 
+<div id="botellonModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-bottle-water"></i> Registrar movimiento de botellones</h3>
+            <button type="button" class="modal-close" onclick="cerrarModal('botellonModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="form-botellon">
+            <div class="input-group"><label>Chofer *</label><select id="bot-chofer" required><option value="">Cargando...</option></select></div>
+            <div class="input-group"><label>Flota (opcional)</label><select id="bot-flota"><option value="">— Sin flota —</option></select></div>
+            <div style="display:flex; gap:8px;">
+                <div class="input-group" style="flex:1;"><label>Tipo *</label><select id="bot-tipo" required>
+                    <option value="Devolucion">Devolución a planta</option>
+                    <option value="Ajuste">Ajuste / corrección</option>
+                    <option value="Perdida">Pérdida / roto</option>
+                    <option value="Inventario inicial">Inventario inicial</option>
+                </select></div>
+                <div class="input-group" style="flex:1;"><label>Movimiento *</label><select id="bot-direccion" required>
+                    <option value="Entrada">Entrada (suma)</option>
+                    <option value="Salida">Salida (resta)</option>
+                </select></div>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <div class="input-group" style="flex:1;"><label>Cantidad *</label><input type="number" id="bot-cantidad" min="1" step="1" required></div>
+                <div class="input-group" style="flex:1;"><label>Fecha *</label><input type="date" id="bot-fecha" required></div>
+            </div>
+            <div class="input-group"><label>Motivo / observación</label><textarea id="bot-motivo" rows="2" placeholder="Ej. devolución a planta, ajuste por conteo, pérdida..."></textarea></div>
+            <div id="bot-form-info" class="info-block" style="display:none;"></div>
+            <button type="submit" class="btn-primary" id="btn-guardar-botellon"><i class="fa-solid fa-floppy-disk"></i> Guardar movimiento</button>
+        </form>
+    </div>
+</div>
+
 <div id="tutorial-overlay">
     <div id="tutorial-highlight"></div>
     <div id="tutorial-card">
@@ -2383,6 +2490,7 @@ async function switchScreen(name, el) {
     }
     if (name === 'entregas') fetchEntregas();
     if (name === 'prestamos') cargarPrestamosAdmin();
+    if (name === 'botellones') cargarBotellonesAdmin();
 }
 
 function toggleNuevoProducto() {
@@ -3794,6 +3902,31 @@ async function confirmarCerrarRuta() {
         if (error) throw error;
         if (!data.success) throw new Error(data.error || 'Error');
 
+        // Registrar en el kardex de botellones los vacíos que el chofer devuelve
+        // a planta al cerrar la ruta. Si la migración aún no está aplicada, el
+        // cierre de ruta sigue funcionando y solo se muestra un aviso.
+        let avisoBotellones = '';
+        const choferDevolucion = currentFleetChoferId
+            || flotaGlobalTodas.find(f => String(f.id) === String(currentFleetId))?.chofer_id
+            || null;
+        if (vacios > 0 && choferDevolucion) {
+            try {
+                const { error: errBotellones } = await supabaseClient.rpc('rpc_registrar_movimiento_botellones', {
+                    p_chofer_id: choferDevolucion,
+                    p_flota_id: currentFleetId,
+                    p_tipo: 'Devolucion',
+                    p_direccion: 'Salida',
+                    p_cantidad: vacios,
+                    p_fecha: hoyISO(),
+                    p_motivo: `Cierre de ruta ${currentFleetName}`
+                });
+                if (errBotellones) throw errBotellones;
+            } catch (errBotellones) {
+                console.warn('No se pudo registrar la devolución de botellones:', errBotellones);
+                avisoBotellones = `\n\n⚠️ La ruta se cerró, pero no se pudo registrar la devolución de ${vacios} botellón(es) vacío(s) en el kardex: ${errBotellones.message || errBotellones}\nRevisa Botellones y registra un inventario inicial o un ajuste si el saldo del chofer no coincide.`;
+            }
+        }
+
         const s = currentFleetStats;
         if (s && s.entregasCountAcum > 0) {
             await registrarCorteLiquidacionSilencioso({
@@ -3818,7 +3951,7 @@ async function confirmarCerrarRuta() {
             });
         }
 
-        alert(`✅ Ruta ${currentFleetName} cerrada`);
+        alert(`✅ Ruta ${currentFleetName} cerrada${avisoBotellones}`);
         cerrarModal('cerrarRutaModal');
         cargarProductos();
         fetchFlota();
@@ -7624,6 +7757,372 @@ function suscribirRealtime() {
 }
 
 // ============================================
+// BOTELLONES POR CHOFER (KARDEX DE VACÍOS)
+// ============================================
+
+let botellonesAdminData = {
+    choferes: [],
+    movimientos: [],
+    resumen: {},
+    catalogoChoferes: [],
+    catalogoFlotas: []
+};
+
+function botellonFechaISO(fecha) {
+    if (!fecha) return '—';
+    const s = String(fecha).slice(0, 10);
+    const partes = s.split('-');
+    return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : s;
+}
+
+function botellonTipoInfo(tipo) {
+    const mapa = {
+        Venta: { label: 'Venta', icon: 'fa-cart-shopping', color: '#0369a1', bg: '#e0f2fe' },
+        Devolucion: { label: 'Devolución', icon: 'fa-arrow-up', color: '#047857', bg: '#dcfce7' },
+        Ajuste: { label: 'Ajuste', icon: 'fa-sliders', color: '#b45309', bg: '#fef3c7' },
+        Perdida: { label: 'Pérdida', icon: 'fa-triangle-exclamation', color: '#b91c1c', bg: '#fee2e2' },
+        'Inventario inicial': { label: 'Inventario inicial', icon: 'fa-boxes-stacked', color: '#6d28d9', bg: '#ede9fe' }
+    };
+    return mapa[tipo] || { label: tipo || '—', icon: 'fa-circle', color: '#475569', bg: '#f1f5f9' };
+}
+
+function botellonBadge(tipo) {
+    const info = botellonTipoInfo(tipo);
+    return `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;font-size:.7rem;font-weight:800;color:${info.color};background:${info.bg};white-space:nowrap;"><i class="fa-solid ${info.icon}"></i>${esc(info.label)}</span>`;
+}
+
+function botellonSaldoBadge(valor) {
+    const n = Number(valor || 0);
+    const color = n < 0 ? '#b91c1c' : n > 0 ? '#b45309' : '#047857';
+    const bg = n < 0 ? '#fee2e2' : n > 0 ? '#fef3c7' : '#dcfce7';
+    return `<span style="display:inline-block;min-width:42px;text-align:center;padding:4px 8px;border-radius:999px;font-weight:900;color:${color};background:${bg};">${n}</span>`;
+}
+
+function botellonSetText(id, valor) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = valor;
+}
+
+async function cargarBotellonesAdmin() {
+    const tbodyChoferes = document.getElementById('botellones-choferes-tbody');
+    const tbodyMovs = document.getElementById('botellones-movimientos-tbody');
+    if (!tbodyChoferes || !tbodyMovs) return;
+    if (!aqCan('botellones.ver')) return;
+
+    const desdeEl = document.getElementById('bot-filtro-desde');
+    const hastaEl = document.getElementById('bot-filtro-hasta');
+    if (desdeEl && !desdeEl.value) {
+        const hoy = new Date();
+        desdeEl.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`;
+    }
+    if (hastaEl && !hastaEl.value) hastaEl.value = hoyISO();
+
+    const btnRegistrar = document.getElementById('bot-btn-registrar');
+    if (btnRegistrar) btnRegistrar.style.display = aqCan('botellones.registrar') ? '' : 'none';
+
+    tbodyChoferes.innerHTML = '<tr><td colspan="9" class="loading-text">Cargando...</td></tr>';
+    tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">Cargando...</td></tr>';
+    const totalEl = document.getElementById('botellones-total');
+    if (totalEl) totalEl.textContent = 'Consultando movimientos...';
+
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_listar_botellones_chofer', {
+            p_desde: desdeEl?.value || null,
+            p_hasta: hastaEl?.value || null,
+            p_chofer_id: document.getElementById('bot-filtro-chofer')?.value || null,
+            p_tipo: document.getElementById('bot-filtro-tipo')?.value || null,
+            p_limite: 300,
+            p_offset: 0
+        });
+        if (error) throw error;
+        if (!data || data.success !== true) throw new Error(data?.error || 'Respuesta inválida del servidor');
+
+        botellonesAdminData.choferes = Array.isArray(data.choferes) ? data.choferes : [];
+        botellonesAdminData.movimientos = Array.isArray(data.movimientos) ? data.movimientos : [];
+        botellonesAdminData.resumen = data.resumen || {};
+        renderBotellonesAdmin();
+    } catch (e) {
+        const mensaje = String(e.message || e);
+        const faltaMigracion = /rpc_listar_botellones_chofer|schema cache|Could not find the function/i.test(mensaje);
+        const ayuda = faltaMigracion
+            ? '<br><small>Ejecuta <strong>botellones_chofer.sql</strong> en el SQL Editor de Supabase y vuelve a intentar.</small>'
+            : '';
+        tbodyChoferes.innerHTML = `<tr><td colspan="9" class="loading-text">No se pudo cargar: ${esc(mensaje)}${ayuda}</td></tr>`;
+        tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">—</td></tr>';
+        if (totalEl) totalEl.textContent = '';
+        console.error('Error cargando botellones:', e);
+    }
+}
+
+function renderBotellonesAdmin() {
+    const resumen = botellonesAdminData.resumen || {};
+    const saldo = Number(resumen.saldo_total || 0);
+    const perdidos = Number(resumen.perdidos_periodo || 0);
+    const ajustes = Number(resumen.ajustes_periodo || 0);
+
+    botellonSetText('bot-kpi-saldo', saldo);
+    botellonSetText('bot-kpi-recibidos', Number(resumen.recibidos_periodo || 0));
+    botellonSetText('bot-kpi-devueltos', Number(resumen.devueltos_periodo || 0));
+    botellonSetText('bot-kpi-ajustes', (perdidos || ajustes) ? `${perdidos} / ${ajustes > 0 ? '+' : ''}${ajustes}` : '0');
+
+    const badge = document.getElementById('botellones-badge');
+    if (badge) badge.textContent = `${Number(resumen.choferes_con_saldo || 0)} chofer(es) con saldo`;
+
+    const tbodyChoferes = document.getElementById('botellones-choferes-tbody');
+    if (tbodyChoferes) {
+        const filas = botellonesAdminData.choferes || [];
+        if (!filas.length) {
+            tbodyChoferes.innerHTML = '<tr><td colspan="9" class="loading-text">No hay choferes registrados.</td></tr>';
+        } else {
+            tbodyChoferes.innerHTML = filas.map(c => {
+                const ultimo = c.ultimo_movimiento ? formatDate(c.ultimo_movimiento) : '—';
+                const flota = c.flota_nombre ? esc(c.flota_nombre) : '<span style="color:var(--text-muted);">Sin flota</span>';
+                return `<tr>
+                    <td><strong>${esc(c.nombre || '—')}</strong><br><small style="color:var(--text-muted);">${esc(c.codigo || '')}</small></td>
+                    <td>${flota}</td>
+                    <td>${Number(c.vacios_recibidos || 0)}</td>
+                    <td>${Number(c.vacios_devueltos || 0)}</td>
+                    <td>${Number(c.ajustes || 0) > 0 ? '+' : ''}${Number(c.ajustes || 0)}</td>
+                    <td>${Number(c.vacios_perdidos || 0)}</td>
+                    <td>${botellonSaldoBadge(c.saldo_vacios)}</td>
+                    <td>${ultimo}</td>
+                    <td><button type="button" class="btn-outline" style="padding:6px 9px;" title="Ver movimientos de este chofer" onclick="filtrarBotellonesPorChofer('${esc(c.chofer_id)}')"><i class="fa-solid fa-list"></i></button></td>
+                </tr>`;
+            }).join('');
+        }
+    }
+
+    const selFiltro = document.getElementById('bot-filtro-chofer');
+    if (selFiltro) {
+        const actual = selFiltro.value;
+        selFiltro.innerHTML = '<option value="">Todos</option>' + (botellonesAdminData.choferes || [])
+            .map(c => `<option value="${esc(c.chofer_id)}">${esc(c.nombre)}${c.codigo ? ` (${esc(c.codigo)})` : ''}</option>`)
+            .join('');
+        selFiltro.value = actual;
+    }
+
+    const tbodyMovs = document.getElementById('botellones-movimientos-tbody');
+    if (tbodyMovs) {
+        const filas = botellonesAdminData.movimientos || [];
+        if (!filas.length) {
+            tbodyMovs.innerHTML = '<tr><td colspan="8" class="loading-text">No hay movimientos en el periodo.</td></tr>';
+        } else {
+            tbodyMovs.innerHTML = filas.map(m => {
+                const info = botellonTipoInfo(m.tipo);
+                const cantidad = Number(m.cantidad || 0);
+                const firmada = Number(m.cantidad_firmada ?? (m.direccion === 'Entrada' ? cantidad : -cantidad));
+                const signo = firmada > 0 ? '+' : '';
+                const color = firmada > 0 ? '#047857' : '#b91c1c';
+                const anular = m.origen !== 'Venta' && aqCan('botellones.registrar')
+                    ? `<button type="button" class="btn-outline" style="padding:5px 8px;color:#b91c1c;border-color:#fecaca;" title="Anular movimiento" onclick="anularMovimientoBotellon('${esc(m.id)}')"><i class="fa-solid fa-ban"></i></button>`
+                    : '';
+                return `<tr>
+                    <td>${botellonFechaISO(m.fecha)}</td>
+                    <td><strong>${esc(m.chofer_nombre || '—')}</strong><br><small style="color:var(--text-muted);">${esc(m.flota_nombre || 'Sin flota')}</small></td>
+                    <td>${botellonBadge(m.tipo)}</td>
+                    <td><span style="color:${info.color};font-weight:700;"><i class="fa-solid ${info.icon}"></i> ${m.direccion === 'Entrada' ? 'Entrada' : 'Salida'}</span></td>
+                    <td><strong style="color:${color};">${signo}${firmada}</strong></td>
+                    <td>${esc(m.motivo || m.entrega_cliente || '—')}</td>
+                    <td>${esc(m.registrado_por || '—')}</td>
+                    <td>${anular}</td>
+                </tr>`;
+            }).join('');
+        }
+    }
+
+    const totalEl = document.getElementById('botellones-total');
+    if (totalEl) {
+        const mostrados = Number(botellonesAdminData.movimientos?.length || 0);
+        const totalPeriodo = Number(botellonesAdminData.resumen?.movimientos_periodo || mostrados);
+        totalEl.textContent = `Mostrando ${mostrados} de ${totalPeriodo} movimiento(s) del periodo.`;
+    }
+}
+
+function filtrarBotellonesPorChofer(choferId) {
+    const sel = document.getElementById('bot-filtro-chofer');
+    if (sel) sel.value = choferId;
+    const panelMovimientos = document.querySelector('#screen-botellones .form-card:last-child');
+    if (panelMovimientos) panelMovimientos.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    cargarBotellonesAdmin();
+}
+
+async function cargarCatalogoBotellones() {
+    const [{ data: choferes, error: errChoferes }, { data: flotas, error: errFlotas }] = await Promise.all([
+        supabaseClient.from('choferes').select('id, codigo, nombre, activo').order('nombre'),
+        supabaseClient.from('flota').select('id, nombre, chofer_id, estado').order('nombre')
+    ]);
+    if (errChoferes) throw errChoferes;
+    if (errFlotas) throw errFlotas;
+    botellonesAdminData.catalogoChoferes = choferes || [];
+    botellonesAdminData.catalogoFlotas = flotas || [];
+}
+
+function llenarSelectBotellones(selectId, opciones, valorVacio) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const actual = sel.value;
+    sel.innerHTML = `<option value="">${esc(valorVacio)}</option>` + opciones
+        .map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`)
+        .join('');
+    if (opciones.some(o => String(o.value) === String(actual))) sel.value = actual;
+}
+
+function llenarFlotasBotellon() {
+    const choferId = document.getElementById('bot-chofer')?.value || '';
+    const flotas = (botellonesAdminData.catalogoFlotas || [])
+        .filter(f => !choferId || String(f.chofer_id) === String(choferId) || !f.chofer_id);
+    llenarSelectBotellones('bot-flota', flotas.map(f => ({ value: f.id, label: f.nombre })), '— Sin flota —');
+    actualizarInfoBotellon();
+}
+
+function actualizarInfoBotellon() {
+    const info = document.getElementById('bot-form-info');
+    if (!info) return;
+    const choferId = document.getElementById('bot-chofer')?.value || '';
+    const chofer = (botellonesAdminData.choferes || []).find(c => String(c.chofer_id) === String(choferId));
+    const tipo = document.getElementById('bot-tipo')?.value || 'Ajuste';
+    const direccion = document.getElementById('bot-direccion')?.value || 'Entrada';
+
+    const dir = document.getElementById('bot-direccion');
+    if (dir) {
+        if (tipo === 'Devolucion' || tipo === 'Perdida') {
+            dir.value = 'Salida';
+            dir.disabled = true;
+        } else if (tipo === 'Inventario inicial') {
+            dir.value = 'Entrada';
+            dir.disabled = true;
+        } else {
+            dir.disabled = false;
+        }
+    }
+
+    const saldo = chofer ? Number(chofer.saldo_vacios || 0) : null;
+    let texto = saldo == null
+        ? 'Selecciona un chofer para ver su saldo actual.'
+        : `Saldo actual del chofer: <strong>${saldo} vacío(s)</strong>.`;
+    if (tipo === 'Devolucion' || tipo === 'Perdida') {
+        texto += ' Solo puedes sacar hasta el saldo disponible.';
+    }
+    if (tipo === 'Ajuste' && direccion === 'Salida') {
+        texto += ' Un ajuste negativo requiere motivo y puede dejar el saldo en negativo si corriges datos históricos.';
+    }
+    if (tipo === 'Inventario inicial') {
+        texto += ' Úsalo una sola vez para cargar el saldo inicial del chofer.';
+    }
+    info.style.display = 'block';
+    info.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${texto}`;
+}
+
+async function abrirModalBotellon() {
+    if (!aqCan('botellones.registrar')) return alert('No tienes permiso para registrar movimientos de botellones.');
+    try {
+        await cargarCatalogoBotellones();
+        if (!botellonesAdminData.choferes.length) {
+            await cargarBotellonesAdmin();
+        }
+        const choferes = (botellonesAdminData.catalogoChoferes || []).filter(c => c.activo !== false);
+        if (!choferes.length) return alert('No hay choferes activos. Registra un chofer primero.');
+
+        const form = document.getElementById('form-botellon');
+        if (form) form.reset();
+        document.getElementById('bot-fecha').value = hoyISO();
+        document.getElementById('bot-fecha').max = hoyISO();
+        document.getElementById('bot-tipo').value = 'Devolucion';
+        document.getElementById('bot-direccion').value = 'Salida';
+        document.getElementById('bot-cantidad').value = '';
+        document.getElementById('bot-motivo').value = '';
+
+        llenarSelectBotellones('bot-chofer', choferes.map(c => ({
+            value: c.id,
+            label: `${c.nombre}${c.codigo ? ` (${c.codigo})` : ''}`
+        })), 'Seleccionar chofer...');
+        llenarFlotasBotellon();
+        actualizarInfoBotellon();
+        document.getElementById('botellonModal').style.display = 'flex';
+    } catch (e) {
+        alert('No se pudo abrir el formulario: ' + (e.message || e));
+    }
+}
+
+async function guardarMovimientoBotellon(event) {
+    if (event) event.preventDefault();
+    if (!aqCan('botellones.registrar')) return alert('No tienes permiso para registrar movimientos de botellones.');
+    const btn = document.getElementById('btn-guardar-botellon');
+    const choferId = document.getElementById('bot-chofer').value;
+    const flotaId = document.getElementById('bot-flota').value || null;
+    const tipo = document.getElementById('bot-tipo').value;
+    const direccion = document.getElementById('bot-direccion').value;
+    const cantidad = parseInt(document.getElementById('bot-cantidad').value, 10);
+    const fecha = document.getElementById('bot-fecha').value;
+    const motivo = document.getElementById('bot-motivo').value.trim();
+
+    if (!choferId) return alert('Selecciona un chofer.');
+    if (!Number.isFinite(cantidad) || cantidad <= 0) return alert('Ingresa una cantidad válida.');
+    if (!fecha) return alert('Selecciona la fecha.');
+    if (tipo === 'Ajuste' && !motivo) return alert('El ajuste requiere un motivo.');
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_registrar_movimiento_botellones', {
+            p_chofer_id: choferId,
+            p_flota_id: flotaId,
+            p_tipo: tipo,
+            p_direccion: direccion,
+            p_cantidad: cantidad,
+            p_fecha: fecha,
+            p_motivo: motivo || null
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || 'No se pudo registrar el movimiento');
+        cerrarModal('botellonModal');
+        alert(`✅ Movimiento registrado. Nuevo saldo del chofer: ${data.saldo_nuevo} vacío(s).`);
+        await cargarBotellonesAdmin();
+    } catch (e) {
+        alert('No se pudo registrar: ' + (e.message || e));
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar movimiento';
+    }
+}
+
+async function anularMovimientoBotellon(id) {
+    if (!aqCan('botellones.registrar')) return;
+    const motivo = prompt('Motivo de la anulación:');
+    if (!motivo || !motivo.trim()) return;
+    if (!confirm('¿Anular este movimiento? El saldo del chofer se recalculará.')) return;
+    try {
+        const { data, error } = await supabaseClient.rpc('rpc_anular_movimiento_botellones', {
+            p_movimiento_id: id,
+            p_motivo: motivo.trim()
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || 'No se pudo anular');
+        alert(`Movimiento anulado. Nuevo saldo: ${data.saldo_nuevo} vacío(s).`);
+        await cargarBotellonesAdmin();
+    } catch (e) {
+        alert('No se pudo anular: ' + (e.message || e));
+    }
+}
+
+function initBotellonesUI() {
+    const form = document.getElementById('form-botellon');
+    if (form) form.addEventListener('submit', guardarMovimientoBotellon);
+    document.getElementById('bot-chofer')?.addEventListener('change', () => {
+        llenarFlotasBotellon();
+        actualizarInfoBotellon();
+    });
+    document.getElementById('bot-tipo')?.addEventListener('change', actualizarInfoBotellon);
+    document.getElementById('bot-direccion')?.addEventListener('change', actualizarInfoBotellon);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBotellonesUI, { once: true });
+} else {
+    initBotellonesUI();
+}
+
+// ============================================
 // INIT
 // ============================================
 
@@ -7632,7 +8131,7 @@ let aqCatalog=[], aqAdmins=[], aqProfile=null;
 const aqNorm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9_]/g,'');
 async function aqRpc(n,p={}){const {data,error}=await supabaseClient.rpc(n,p);if(error)throw error;return data;}
 async function aqEdge(body){const {data,error}=await supabaseClient.functions.invoke('aquapanel-usuarios',{body});if(error||!data?.success)throw new Error(data?.error||error?.message||'Error del servidor');return data;}
-const aqScreens={inicio:'dashboard.ver',productos:'productos.ver',clientes:'clientes.ver',pedidos:'pedidos.ver',solicitudes:'solicitudes.ver',rutas:'rutas.ver',fabrica:'inventario.ver',flota:'flota.ver',mapa:'flota.gps',entregas:'ventas.ver',prestamos:'prestamos.ver',reportes:'dashboard.estadisticas',finanzas:'contabilidad.ver',gastos:'caja.ver',cajachica:'caja_chica.ver'};
+const aqScreens={inicio:'dashboard.ver',productos:'productos.ver',clientes:'clientes.ver',pedidos:'pedidos.ver',solicitudes:'solicitudes.ver',rutas:'rutas.ver',fabrica:'inventario.ver',flota:'flota.ver',mapa:'flota.gps',entregas:'ventas.ver',prestamos:'prestamos.ver',botellones:'botellones.ver',reportes:'dashboard.estadisticas',finanzas:'contabilidad.ver',gastos:'caja.ver',cajachica:'caja_chica.ver'};
 let aqEnforced=false;
 function aqCan(code){return aqProfile?.rol==='propietario'||aqProfile?.permisos?.[code]===true;}
 function aqApplyNav(){document.querySelectorAll('.nav-item[onclick]').forEach(el=>{const m=el.getAttribute('onclick').match(/switchScreen\('([^']+)'/);if(m)el.hidden=!aqCan(aqScreens[m[1]]);});aq('aqManage').hidden=aqProfile.rol!=='propietario';}
@@ -7645,14 +8144,16 @@ const AQ_PERFIL_DESPACHADOR = [
     'flota.ver','flota.crear','flota.editar','flota.despachar','flota.recargar','flota.cerrar_ruta',
     'rutas.ver','rutas.crear','rutas.asignar','choferes.ver',
     'productos.ver','inventario.ver','inventario.producir','inventario.ajustar','inventario.movimientos',
-    'solicitudes.ver','solicitudes.resolver','pedidos.ver'
+    'solicitudes.ver','solicitudes.resolver','pedidos.ver',
+    'botellones.ver','botellones.registrar'
 ];
 const AQ_PERFIL_REPORTES = [
     'dashboard.ver','dashboard.ingresos','dashboard.utilidades','dashboard.estadisticas',
     'ventas.ver','ventas.comisiones','flota.ver','choferes.ver',
     'clientes.ver','clientes.deudas','clientes.envases',
     'productos.ver','inventario.ver','inventario.movimientos',
-    'caja.ver','caja_chica.ver','contabilidad.ver','pedidos.ver','prestamos.ver'
+    'caja.ver','caja_chica.ver','contabilidad.ver','pedidos.ver','prestamos.ver',
+    'botellones.ver'
 ];
 function aqAplicarPlantilla(lista, etiqueta){
     const set = new Set(lista);

@@ -9,11 +9,18 @@ import { PANTALLAS as PANTALLAS_SERVIDOR, MISIONES as MISIONES_SERVIDOR } from '
 
 const require = createRequire(import.meta.url);
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const archivoHtml = process.env.AQG_HTML
+  ? path.resolve(process.env.AQG_HTML)
+  : path.join(raiz, 'index.html');
+const carpetaHtml = path.dirname(archivoHtml);
+const archivoJs = fs.existsSync(path.join(carpetaHtml, 'agua-guia.js'))
+  ? path.join(carpetaHtml, 'agua-guia.js')
+  : path.join(raiz, 'agua-guia.js');
 const jsdomDir = process.env.JSDOM_DIR || path.join(process.env.TEMP || '/tmp', 'aqg-jsdom', 'node_modules', 'jsdom');
 const { JSDOM } = require(jsdomDir);
 
-const html = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
-const codigo = fs.readFileSync(path.join(raiz, 'agua-guia.js'), 'utf8');
+const html = fs.readFileSync(archivoHtml, 'utf8');
+const codigo = fs.readFileSync(archivoJs, 'utf8');
 const dom = new JSDOM(html, { url: 'https://aquapanel.test/', runScripts: 'outside-only', pretendToBeVisual: true });
 const win = dom.window;
 const doc = win.document;
@@ -44,8 +51,8 @@ const avisos = [];
 
 // 1. Referencias de archivos
 for (const archivo of ['agua-guia.css', 'agua-guia.js']) {
-  if (!fs.existsSync(path.join(raiz, archivo))) errores.push(`Falta el archivo ${archivo}`);
-  if (!html.includes(archivo)) errores.push(`index.html no referencia ${archivo}`);
+  if (!fs.existsSync(path.join(carpetaHtml, archivo))) errores.push(`Falta el archivo ${archivo} junto a ${path.basename(archivoHtml)}`);
+  if (!html.includes(archivo)) errores.push(`${path.basename(archivoHtml)} no referencia ${archivo}`);
 }
 
 // 2. Restos del Jarvis anterior

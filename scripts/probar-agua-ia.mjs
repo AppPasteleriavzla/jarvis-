@@ -83,9 +83,14 @@ if (salud.datos?.keyConfigured === false) {
 
 const ping = await pedir({ action: 'ping' });
 imprimir('Ping a Groq', ping);
-if (!ping.datos?.success) {
+const pingOk = !!ping.datos?.success;
+if (!pingOk && !['GROQ_EMPTY', 'TIMEOUT', 'GROQ_ERROR'].includes(ping.datos?.code)) {
   console.error('\n✖ Groq no respondió. Revisa el secreto agua-ia y el modelo configurado.');
   process.exit(1);
+}
+if (!pingOk) {
+  console.warn('\n⚠ El ping corto no devolvió texto (algunos modelos de razonamiento lo consumen).');
+  console.warn('  Se validará con el chat real antes de concluir.');
 }
 
 const chat = await pedir({
@@ -105,5 +110,6 @@ if (!chat.datos?.reply) {
 }
 
 console.log('\n✔ agua-ia está desplegada y Groq respondió correctamente.');
-console.log(`  Modelo: ${ping.datos.model || chat.datos.model || '—'}`);
+console.log(`  Modelo: ${ping.datos?.model || chat.datos.model || '—'}`);
+console.log(`  Ping: ${pingOk ? 'OK' : 'sin texto en prueba corta (el chat sí respondió)'}`);
 console.log(`  Guía: misión ${chat.datos.missionId || '—'} · pantalla ${chat.datos.screen || '—'}`);

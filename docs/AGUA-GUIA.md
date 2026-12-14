@@ -19,13 +19,18 @@ el paso. Cuando termina, guarda el progreso y baja el nivel de asistencia.
 | Pruebas del frontend con JSDOM | ✅ 10 verificaciones |
 | Selectores de las 14 misiones contra `index.html` | ✅ Todos existen |
 | Clave real de Groq probada desde GitHub Actions | ✅ Respondió `OK` con `openai/gpt-oss-120b` (run `49057300723`) |
-| Función desplegada en Supabase | ⏳ Pendiente: este equipo no tiene `SUPABASE_ACCESS_TOKEN` ni sesión de Supabase CLI |
-| Secreto `agua-ia` probado desde la función desplegada | ⏳ Se prueba con `node scripts/probar-agua-ia.mjs` después del deploy |
+| Función desplegada en Supabase | ✅ Desplegada; `health` responde HTTP 200 |
+| Secreto `agua-ia` probado desde la función desplegada | ✅ `keyConfigured: true`, `keySource: agua-ia` |
+| Chat real con Groq | ✅ Respondió con `missionId: cliente` y `screen: clientes` (≈1,4 s) |
+| Ping ultracorto | ⚠️ `gpt-oss-120b` puede consumir el `max_tokens` de 40 y devolver vacío; la web y el script ahora validan con chat, y el código nuevo usa 256 tokens |
 
-> La prueba real de Groq se hizo con el secreto `GROQ` del repositorio, usando
-> el workflow diario existente. Respondió exactamente `OK`. El secreto `agua-ia`
-> de Supabase no se puede probar hasta desplegar la función, porque este equipo
-> no tiene credenciales de Supabase (la función todavía devuelve 404).
+> La función **ya está desplegada** y el secreto **`agua-ia` está configurado**.
+> La prueba real de `health` y `chat` pasó. El único detalle es que el `ping`
+> ultracorto podía volver vacío con `gpt-oss-120b`; el frontend y
+> `scripts/probar-agua-ia.mjs` ahora validan con el chat real (que sí responde),
+> y la versión nueva del handler usa 256 tokens para el ping. No hace falta
+> redeploy para que la guía funcione; si quieres el ping limpio, vuelve a
+> desplegar `docs/agua-ia-single.ts`.
 
 ---
 
@@ -47,9 +52,9 @@ el paso. Cuando termina, guarda el progreso y baja el nivel de asistencia.
 
 ### Ejemplos que entiende sin IA
 
-- «Abre reportes», «llévame a clientes», «ve a flota».
+- «Abre reportes», «llévame a clientes», «ve a flota», «abre botellones».
 - «Ventas de hoy», «ventas de la semana», «cuánto vendió Juan».
-- «Stock bajo», «cuántos envases hay», «deudores», «rutas abiertas».
+- «Stock bajo», «cuántos envases hay», «cuántos botellones tiene Juan», «deudores», «rutas abiertas».
 - « Solicitudes pendientes» (con permiso).
 - «Recorrido», «tutorial», «no sé usar esto», «guíame».
 - «Registrar un producto», «cómo hago un pedido», «despachar una ruta»,
@@ -236,8 +241,14 @@ Resultados de la última ejecución:
 - Frontend: módulo sin sesión, login, panel, IA, misión de cliente completa,
   pausa/reanudación, navegación, consulta de stock, fallback local, spotlight
   dentro de un modal, ping y borrado de progreso.
-- Integración: **14 misiones / 15 pantallas** sincronizadas y **todos los
+- Integración: **14 misiones / 16 pantallas** sincronizadas y **todos los
   selectores existen** en `index.html`.
+- **Producción**: `health` HTTP 200, `keyConfigured: true`, `keySource: agua-ia`;
+  `chat` real HTTP 200 con `missionId: "cliente"`, `screen: "clientes"`,
+  modelo `openai/gpt-oss-120b` y ~1,4 s de latencia.
+- **Ping**: el modelo de razonamiento puede devolver vacío con `max_tokens: 40`.
+  El frontend y `scripts/probar-agua-ia.mjs` validan con el chat real; el
+  handler nuevo usa `max_tokens: 256` para la próxima redeploy.
 - Groq real: workflow `49057300723` respondió `OK` con `openai/gpt-oss-120b`.
 
 > Las pruebas locales que importan `handler.ts` necesitan Node 24 (el equipo
@@ -303,6 +314,19 @@ https://supabase.com/dashboard/project/wzixsohxprcobfsmiksf/functions/agua-ia/lo
 | `scripts/test-agua-guia.mjs` | Pruebas del frontend con JSDOM |
 | `scripts/verificar-integracion.mjs` | IDs, pantallas y selectores |
 | `demo/agua-guia-demo.html` | Demo visual autocontenida |
+
+---
+
+## Instalación en el repositorio App
+
+La mejora también quedó instalada en el repositorio **App**:
+
+- `AguaPanel.html` (versión integrada, conserva todo el contenido original).
+- `agua-guia.css` y `agua-guia.js` en la raíz del repo.
+- URL publicada: **https://apppasteleriavzla.github.io/App/AguaPanel.html**
+- Commit: `1b82dc4 — Agregar Jarvis · Aqua Guía a AguaPanel`.
+
+El `index.html` del sitio de Control de Activos **no se tocó**.
 
 ---
 
