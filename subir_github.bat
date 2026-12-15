@@ -4,10 +4,13 @@ setlocal enabledelayedexpansion
 
 cd /d "%~dp0" || exit /b 1
 set "NO_PAUSE=0"
+set "VALIDAR=0"
 set "MSG="
 for %%A in (%*) do (
     if /i "%%~A"=="--no-pause" (
         set "NO_PAUSE=1"
+    ) else if /i "%%~A"=="--validar" (
+        set "VALIDAR=1"
     ) else if "!MSG!"=="" (
         set "MSG=%%~A"
     )
@@ -22,6 +25,15 @@ echo   Carpeta: %CD%
 echo ============================================
 echo.
 
+if "!VALIDAR!"=="1" (
+    call :validar_jornada
+    if errorlevel 1 goto :error_jornada
+    echo [OK] Validacion local sin publicar ni modificar Supabase.
+    if "!NO_PAUSE!"=="0" pause
+    exit /b 0
+)
+echo [AVISO] Antes de publicar aplica liquidacion_diaria_chofer.sql en Supabase.
+echo [AVISO] Configura el precio de fabrica de cada producto para las nuevas ventas.
 where git >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Git no esta instalado o no esta en el PATH.
@@ -182,7 +194,7 @@ if errorlevel 1 (
 :sync_app
 echo.
 echo [5/5] Sincronizando AquaPanel y Chofer en !APP_REPO_URL!...
-set "APP_TMP=%TEMP%\aguapanel_sync_app_%RANDOM%"
+set "APP_TMP=%~dp0node_modules\aguapanel_sync_app_%RANDOM%_%RANDOM%"
 if exist "!APP_TMP!" goto :error_app
 git clone --depth 1 --branch "!APP_BRANCH!" "!APP_REPO_URL!" "!APP_TMP!"
 if errorlevel 1 (
@@ -215,7 +227,7 @@ if errorlevel 1 (
     git commit -m "!MSG!"
     if errorlevel 1 (
         popd
-        rmdir /s /q "!APP_TMP!" >nul 2>&1
+        call :limpiar_copia
         echo [ERROR] No se pudo crear el commit en App.git.
         if "!NO_PAUSE!"=="0" pause
         exit /b 1
@@ -223,7 +235,7 @@ if errorlevel 1 (
     git push origin "!APP_BRANCH!"
     if errorlevel 1 (
         popd
-        rmdir /s /q "!APP_TMP!" >nul 2>&1
+        call :limpiar_copia
         echo [ERROR] No se pudo subir a !APP_REPO_URL!.
         if "!NO_PAUSE!"=="0" pause
         exit /b 1
@@ -233,7 +245,7 @@ if errorlevel 1 (
     echo [OK] !APP_REPO_URL! ya estaba actualizado.
 )
 popd
-rmdir /s /q "!APP_TMP!" >nul 2>&1
+call :limpiar_copia
 
 :push_ok
 echo.
@@ -245,6 +257,13 @@ echo   - origin: !ORIGIN_URL! (!BRANCH!)
 echo   - App:    !APP_REPO_URL! (!APP_BRANCH!)
 echo ============================================
 if "!NO_PAUSE!"=="0" pause
+exit /b 0
+
+:limpiar_copia
+setlocal disabledelayedexpansion
+node -e "const fs=require('fs'),path=require('path'),p=fs.realpathSync(process.env.APP_TMP); if(path.dirname(p)!==path.join(fs.realpathSync('.'),'node_modules')||!/^aguapanel_sync_app_[0-9]+_[0-9]+$/.test(path.basename(p)))process.exit(1);fs.rmSync(p,{recursive:true,force:true})" >nul 2>&1
+if errorlevel 1 echo [AVISO] Se conservo la copia temporal de App.
+endlocal
 exit /b 0
 
 :config_gh_helper
@@ -265,13 +284,25 @@ for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_dia
 )
 findstr /L /C:"rpc_jornada_chofer" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
 findstr /L /C:"rpc_revisar_jornada" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
+for %%R in (aq_margen_fabrica aq_plazo_prestamo aq_comision_revisada aq_aportes_cierre rpc_notas_jornada aq_aplicar_abono) do (
+    findstr /L /C:"public.%%R" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
+)
+findstr /L /C:"j-competencia" "Chofer (8).html" >nul || exit /b 1
+findstr /L /C:"vistaComision" "index.html" >nul || exit /b 1
 where node >nul 2>&1
 if errorlevel 1 (
     echo [AVISO] Sin Node.js se omiten las pruebas de jornada.
     exit /b 0
 )
 node "scripts\test-jornada.mjs" || exit /b 1
-echo [OK] Liquidacion diaria verificada localmente.
+if "!VALIDAR!"=="1" (
+    if exist "node_modules\qa-agua\node_modules\@electric-sql\pglite\dist\index.js" (
+        node "scripts\test-revision.mjs" || exit /b 1
+    ) else (
+        echo [AVISO] Sin PGlite se omite la prueba de PostgreSQL local.
+    )
+)
+echo [OK] Liquidacion diaria y reglas de comision verificadas localmente.
 exit /b 0
 
 :error_jornada

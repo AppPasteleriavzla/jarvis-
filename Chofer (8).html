@@ -1191,7 +1191,7 @@
         </div>
         <div class="reporte-modal-body">
             <div class="reporte-hero">
-                <div class="reporte-hero-label">Mi comisión de hoy</div>
+                <div class="reporte-hero-label">Comisión bruta de hoy</div>
                 <div class="reporte-hero-value" id="reporte-comision">Bs. 0.00</div>
                 <div class="reporte-hero-sub" id="reporte-fecha">Hoy</div>
             </div>
@@ -1225,7 +1225,7 @@
             <div class="reporte-note">
                 <strong>Neto de ventas</strong> = ventas del día − tu comisión.<br>
                 <strong>Efectivo a rendir</strong> = efectivo cobrado + abonos en efectivo − gastos en efectivo.<br>
-                <strong>Comisión mayorista:</strong> se aplica cuando el cliente es Mayorista y el producto se cobra a precio mayorista.
+                <strong>Con precio de fábrica</strong> se calcula la diferencia con el precio cobrado. Si no se configuró, la comisión mayorista se aplica cuando el cliente es Mayorista y el producto se cobra a precio mayorista.
             </div>
 
             <button type="button" class="btn-primary reporte-copy-btn" onclick="copiarReporteFinalChofer()">
@@ -1340,6 +1340,10 @@
 
     <!-- ============ MI RUTA ============ -->
     <div id="screen-ruta" class="screen active">
+        <details id="notas-ruta" style="background:#e0f2fe;color:#075985;padding:12px;margin-bottom:12px;border-radius:12px" hidden>
+          <summary id="notas-titulo" style="cursor:pointer;font-weight:800"></summary>
+          <div id="notas-lista"></div>
+        </details>
         <div class="section-header">
             <h2 class="section-title"><i class="fa-solid fa-list-check" style="color: var(--primary);"></i> Mi Ruta de Hoy</h2>
             <span class="section-badge" id="ruta-fecha">Hoy</span>
@@ -1534,7 +1538,7 @@
                             <option value="Efectivo">Efectivo</option>
                             <option value="QR">Pago Móvil / QR</option>
                             <option value="Transferencia">Transferencia</option>
-                            <option value="Crédito">Crédito</option>
+                            <option value="Crédito">Crédito · plazo habitual de 1 día</option>
                         </select>
                     </div>
 
@@ -1574,7 +1578,7 @@
             </div>
             <div class="hist-kpi hist-kpi-gold">
                 <div class="hist-kpi-value" id="resumen-comision-bs">Bs. 0</div>
-                <div class="hist-kpi-label">Mi comisión</div>
+                <div class="hist-kpi-label">Comisión bruta</div>
             </div>
             <div class="hist-kpi hist-kpi-slate">
                 <div class="hist-kpi-value" id="resumen-neto-bs">Bs. 0</div>
@@ -1589,7 +1593,9 @@
             <div id="j-resumen"></div>
             <form id="j-form" hidden oninput="compararJornada()" onsubmit="enviarJornada(event)">
                 <label>Efectivo contado (Bs)<input required type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal" id="j-efectivo"></label>
-                <label>Vacíos que devuelvo<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
+                <label>Total de vacíos, incluidos los de competencia<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
+                <label>De ese total, ¿cuántos son de la competencia?<input id="j-competencia" type="number" min="0" step="1" value="0" required inputmode="numeric"></label>
+                <p id="j-etiquetas"></p>
                 <div id="j-diferencia" aria-live="polite"></div>
                 <label>Observación<textarea id="j-nota" maxlength="500" rows="2"></textarea></label>
                 <p>Al confirmar se cierran las entregas, los abonos y los gastos de hoy. Administración revisará tu declaración.</p>
@@ -1835,10 +1841,10 @@
                         <option value="Con devolucion">Con devolución (fecha de recuperación)</option>
                         <option value="Por consumo">Por consumo (contrato indefinido, sin fecha)</option>
                     </select>
-                    <small id="pc-tipo-prestamo-help">El equipo se presta con una fecha de recuperación definida.</small>
+                    <small id="pc-tipo-prestamo-help">La devolución debe acordarse dentro de los 7 días del préstamo.</small>
                 </div>
                 <div class="prestamo-form-grid">
-                    <div class="input-group"><label>Fecha del préstamo</label><input type="date" id="pc-fecha" required></div>
+                    <div class="input-group"><label>Fecha del préstamo</label><input type="date" id="pc-fecha" onchange="limitarFechaPrestamo('pc')" required></div>
                     <div class="input-group" id="pc-compromiso-wrap"><label>Fecha de recuperación</label><input type="date" id="pc-compromiso"></div>
                 </div>
                 <button type="button" class="prestamo-btn ghost" style="width:100%;" onclick="pcUsarUbicacion()"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación actual</button>
@@ -2339,7 +2345,7 @@ function construirActualizacionesEntrega(items, esEntregado) {
             producto_id: item.producto_id,
             precio_base: getPrecioBaseProducto(p, item.cantidad)
         };
-        const comisionMayorista = esEntregado ? getComisionMayoristaProducto(p, item.cantidad) : null;
+        const comisionMayorista = esEntregado && p.precio_fabrica == null ? getComisionMayoristaProducto(p, item.cantidad) : null;
         if (comisionMayorista != null) update.comision_unitaria = comisionMayorista;
         return update;
     }).filter(Boolean);
@@ -2460,7 +2466,7 @@ async function procesarLogin(codigo, esAutomatico = false) {
             cargarClientesGlobales(),
             buscarRutaActiva()
         ]);
-        await Promise.all([fetchHistorialVentasChofer(), consultarJornada()]);
+        await Promise.all([fetchHistorialVentasChofer(), consultarJornada(), cargarNotasRuta()]);
         await cargarGastosChofer();
         await cargarClientesDeRuta();
         await cargarPedidosDeRuta();
@@ -3721,6 +3727,7 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
 
         await Promise.all([
             buscarRutaActiva(),
+            cargarNotasRuta(),
             fetchHistorialVentasChofer(),
             cargarClientesGlobales()
         ]);
@@ -3993,6 +4000,32 @@ async function marcarPedidoEntregado(pedidoId, estado) {
 // ============================================
 // COBRANZA / ABONOS
 // ============================================
+async function cargarNotasRuta(){
+    const caja=document.getElementById('notas-ruta');
+    try {
+        const {data,error}=await supabaseClient.rpc('rpc_notas_jornada');
+        if(error||!Array.isArray(data)) throw Error();
+        caja.hidden=!data.length;
+        const hoy=new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'});
+        document.getElementById('notas-titulo').textContent='Por cobrar · '+fmtBs(data.reduce((s,n)=>s+Number(n.pendiente),0))+' · '+data.length+' nota(s)';
+        const lista=document.getElementById('notas-lista');
+        lista.replaceChildren();
+        for(const n of data){
+            const b=document.createElement('button');
+            b.type='button';
+            b.className='reporte-final-link';
+            b.textContent=n.cliente+' · '+fmtBs(n.pendiente)+(n.vence<hoy?' · Vencida ':' · Vence ')+n.vence.split('-').reverse().join('/')+' · Cobrar';
+            b.onclick=()=>abrirAbonoChofer(n.cliente_id);
+            lista.append(b);
+        }
+        lista.insertAdjacentHTML('beforeend','<small>Los abonos cubren primero la nota más antigua de cada cliente.</small>');
+    }catch{
+        caja.hidden=false;
+        document.getElementById('notas-titulo').textContent='No se pudieron consultar las notas por cobrar';
+        document.getElementById('notas-lista').replaceChildren();
+    }
+}
+
 function abrirAbonoChofer(clienteId) {
     const c = clientesGlobal.find(x => String(x.id) === String(clienteId))
         || clientesDeRuta.find(x => String(x.id) === String(clienteId));
@@ -4092,7 +4125,7 @@ async function registrarAbonoChofer() {
 
         toast(`Abono registrado. Nuevo saldo: ${fmtBs(data.nuevo_saldo || 0)}`, 'success');
         cerrarModalAbonoChofer();
-        await Promise.all([cargarClientesGlobales(), cargarClientesDeRuta(), fetchHistorialVentasChofer()]);
+        await Promise.all([cargarClientesGlobales(), cargarClientesDeRuta(), fetchHistorialVentasChofer(), cargarNotasRuta()]);
     } catch (e) {
         toast('No se pudo registrar el abono: ' + (e.message || ''), 'error');
     } finally {
@@ -4114,6 +4147,9 @@ function jornadaCerrada() {
 function compararJornada() {
     const efectivo = jornadaEl('efectivo').valueAsNumber;
     const vacios = jornadaEl('vacios').valueAsNumber;
+    const otros=jornadaEl('competencia');
+    otros.max=Number.isFinite(vacios)?String(vacios):'2147483647';
+    jornadaEl('etiquetas').textContent=otros.valueAsNumber>vacios?'Revisa el total de vacíos.':'Etiquetas a Bs 1 por envase · '+fmtBs(otros.valueAsNumber||0);
     const centavos = Math.round(efectivo*100) - Math.round(resumenJornada.esperado*100);
     const envases = vacios - resumenJornada.vacios;
     const diferencias = [];
@@ -4146,6 +4182,17 @@ function pintarJornada(data) {
     ];
     if (data.creado) filas.push(['Efectivo declarado',fmtBs(data.efectivo)],['Vacíos declarados',data.vacios],
         ['Diferencia de efectivo',fmtBs(data.efectivo-r.esperado)],['Diferencia de vacíos',data.vacios-r.vacios]);
+    if (data.creado) filas.push(['De competencia (incluidos)',r.competencia||0]);
+    const cierre=data.estado==='aprobada' && data.recepcion?.calculo;
+    if(r.mantenimiento!=null){
+        if(cierre)filas.push(['Comisión bruta',fmtBs(cierre.bruta)]);
+        filas.push(['− Créditos de hoy',fmtBs(r.credito_retenido)],['+ Créditos recuperados',fmtBs(r.recuperado)]);
+        if(cierre)filas.push(['Comisión disponible',fmtBs(cierre.disponible)]);
+        filas.push(['− Aporte a caja chica',fmtBs(r.mantenimiento)]);
+    }
+    if(cierre && r.mantenimiento==null) filas.push(['Comisión bruta',fmtBs(cierre.bruta)]);
+    if(cierre) filas.push(['− Etiquetas',fmtBs(cierre.etiquetas)],
+        ['− Botellones',fmtBs(cierre.envases)],['− IT',fmtBs(cierre.it)],['Comisión neta',fmtBs(cierre.neta)]);
     jornadaEl('resumen').innerHTML = filas.map(([k,v]) => '<div class="'+(k==='Efectivo a rendir'?'saldo':'')+'"><span>'+k+'</span><b>'+esc(String(v))+'</b></div>').join('') +
         (data.nota ? '<p>'+esc(data.nota)+'</p>' : '');
     jornadaEl('form').hidden = !!data.creado;
@@ -4174,7 +4221,7 @@ async function enviarJornada(event) {
     if (enviandoJornada || jornadaEl('form').hidden) return;
     compararJornada();
     if (!jornadaEl('form').reportValidity()) return;
-    const params = {p_resumen:resumenJornada, p_efectivo:jornadaEl('efectivo').valueAsNumber,
+    const params = {p_resumen:{...resumenJornada,competencia:jornadaEl("competencia").valueAsNumber||0}, p_efectivo:jornadaEl('efectivo').valueAsNumber,
         p_vacios:jornadaEl('vacios').valueAsNumber,p_nota:jornadaEl('nota').value.trim()};
     if (confirm('¿Cerrar la jornada con '+fmtBs(params.p_efectivo)+' y '+params.p_vacios+' vacíos? No podrás modificar esta declaración.')) {
         await consultarJornada(params);
@@ -4192,7 +4239,7 @@ function calcularComisionesChofer(entregas) {
             const comisionUnitaria = Number(d.comision_unitaria || 0);
             const subtotal = cantidad * comisionUnitaria;
             total += subtotal;
-            if (subtotal <= 0) return;
+            if (subtotal === 0) return;
 
             const clave = `${d.producto_id || d.productos?.nombre || 'producto'}|${comisionUnitaria}`;
             const item = porProducto.get(clave) || {
@@ -4464,7 +4511,7 @@ function textoReporteFinalChofer() {
     lineas.push(
         '',
         `Ventas del día: ${fmtBs(r.ventasBs)}`,
-        `Mi comisión: ${fmtBs(r.comisionDia)}`,
+        `Comisión bruta: ${fmtBs(r.comisionDia)}`,
         `Neto de ventas: ${fmtBs(r.netoVentas)}`,
         '',
         `Efectivo: ${fmtBs(r.porMetodo.Efectivo)}`,
@@ -5179,7 +5226,22 @@ function pcClienteCambio() {
     }
 }
 
+function plazoPrestamoValido(inicio,fin){
+    const dias=(Date.parse(fin)-Date.parse(inicio))/86400000;
+    return Number.isInteger(dias)&&dias>=0&&dias<=7;
+}
+function limitarFechaPrestamo(prefijo){
+    const desde=document.getElementById(prefijo+'-fecha');
+    const hasta=document.getElementById(prefijo+'-compromiso');
+    if(!desde?.value||!hasta)return;
+    const limite=new Date(desde.value+'T12:00:00Z');
+    limite.setUTCDate(limite.getUTCDate()+7);
+    hasta.min=desde.value;
+    hasta.max=limite.toISOString().slice(0,10);
+}
+
 function pcTipoCambio() {
+    limitarFechaPrestamo("pc");
     const tipo = pcVal('pc-tipo-prestamo') || 'Con devolucion';
     const esConsumo = tipo === 'Por consumo';
     const wrap = document.getElementById('pc-compromiso-wrap');
@@ -5193,8 +5255,8 @@ function pcTipoCambio() {
     }
     if (help) {
         help.textContent = esConsumo
-            ? 'Sin fecha de recuperación: contrato indefinido. El equipo queda en poder del cliente.'
-            : 'El equipo se presta con una fecha de recuperación definida.';
+            ? 'Sin fecha de devolución. Requiere autorización del propietario.'
+            : 'La devolución debe acordarse dentro de los 7 días del préstamo.';
     }
 }
 
@@ -5414,6 +5476,7 @@ async function guardarPrestamoChofer(e) {
 
     const tipoPrestamo = pcVal('pc-tipo-prestamo') || 'Con devolucion';
     const fechaRecuperacion = tipoPrestamo === 'Por consumo' ? null : (pcVal('pc-compromiso') || null);
+    if (fechaRecuperacion && !plazoPrestamoValido(pcVal('pc-fecha')||hoyISO(),fechaRecuperacion)) return toast('La devolución debe ser entre la fecha del préstamo y los 7 días siguientes.','warning');
     if (tipoPrestamo === 'Con devolucion' && !fechaRecuperacion) {
         return toast('Indica la fecha de recuperación para un préstamo con devolución.', 'warning');
     }

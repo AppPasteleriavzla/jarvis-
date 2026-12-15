@@ -736,6 +736,10 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
 #aqSolBell,#aqSolSound{border:1px solid #ffffff40;background:#ffffff15;color:white;border-radius:9px;padding:7px 9px;cursor:pointer;font:inherit;font-size:12px;font-weight:800;white-space:nowrap}#aqSolBell.has-pending{background:#b91c1c} .aq-sol-badge{background:#dc2626;color:white;border-radius:99px;padding:2px 6px;font-size:10px;font-weight:900;margin-left:4px}#aqSolHome{grid-column:1/-1;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#aqSolToast{grid-column:1/-1;color:#92400e;font-size:12px;font-weight:800}#aqSolStatus{font-size:11px;color:#64748b} @media(max-width:1100px) and (min-width:768px){#aqHeader #aqSolBell,#aqHeader #aqSolSound{padding:5px;font-size:11px}#aqHeader .aq-header-right{gap:4px}}
 </style><link rel="stylesheet" href="agua-guia.css"><style id="jr-css">
 #liq-tabs{flex-wrap:wrap}
+#liq-panel-informes fieldset{margin:12px 0;border:1px solid #abc5d5;border-radius:9px;padding:12px;min-width:0}
+#liq-panel-informes .jr-factura{padding:8px 0}
+#liq-panel-informes .jr-factura input{width:auto;vertical-align:middle}
+#liq-panel-informes output{display:block;background:#e0f2fe;color:#075985;padding:10px;margin-bottom:10px;font-weight:700}
 #liq-panel-informes{font-size:.84rem;color:#173348;line-height:1.5;overflow-wrap:anywhere}
 .jr-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;align-items:end}
 #liq-panel-informes label{display:block;font-size:.78rem;font-weight:700}
@@ -944,6 +948,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                         <div class="input-group" style="flex: 1;"><label>Costo (Bs) *</label><input type="number" step="0.1" id="prod-costo" placeholder="0.00" required></div>
                         <div class="input-group" style="flex: 1;"><label>Precio Venta (Bs) *</label><input type="number" step="0.1" id="prod-precio" placeholder="0.00" required></div>
                     </div>
+        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. En blanco se conserva la comisión configurada.</small></div>
                     <div class="input-group">
                         <label>Precio Mayorista (Bs) <span style="color: var(--purple); font-weight: 800;">⭐ OPCIONAL</span></label>
                         <input type="number" step="0.1" id="prod-precio-mayorista" placeholder="Dejar vacío si no aplica">
@@ -1871,6 +1876,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             <div class="input-group" style="flex: 1;"><label>Costo (Bs)</label><input type="number" step="0.1" id="edit-prod-costo"></div>
             <div class="input-group" style="flex: 1;"><label>Precio (Bs)</label><input type="number" step="0.1" id="edit-prod-precio"></div>
         </div>
+        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="edit-prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. En blanco se conserva la comisión configurada.</small></div>
         <div class="input-group">
             <label>Precio Mayorista (Bs) <span style="color: var(--purple); font-weight: 800;">⭐ OPCIONAL</span></label>
             <input type="number" step="0.1" id="edit-prod-precio-mayorista" placeholder="Dejar vacío si no aplica">
@@ -2036,6 +2042,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
     <label>Estado<select id="jr-estado" onchange="JR.render()"><option value="">Todos</option><option value="abierta">Sin enviar</option><option value="pendiente">Pendientes</option><option value="observada">Observadas</option><option value="aprobada">Aprobadas</option></select></label>
     <button class="sec" onclick="JR.archivo()">Ver archivo aprobado</button>
   </div>
+  <details><summary style="cursor:pointer;margin-top:12px">Notas por cobrar · saldo actual</summary><div id="jr-notas"></div></details>
   <div id="jr-info" role="status"></div>
   <div id="jr-lista"></div>
 </div>
@@ -2215,10 +2222,10 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                         <option value="Con devolucion">Con devolución (fecha de recuperación)</option>
                         <option value="Por consumo">Por consumo (contrato indefinido, sin fecha)</option>
                     </select>
-                    <small id="prestamo-tipo-prestamo-help">El equipo se presta con una fecha de recuperación definida.</small>
+                    <small id="prestamo-tipo-prestamo-help">La devolución debe acordarse dentro de los 7 días del préstamo.</small>
                 </div>
                 <div class="prestamo-form-grid">
-                    <div class="input-group"><label>Fecha del préstamo</label><input type="date" id="prestamo-fecha" required></div>
+                    <div class="input-group"><label>Fecha del préstamo</label><input type="date" id="prestamo-fecha" onchange="limitarFechaPrestamo('prestamo')" required></div>
                     <div class="input-group" id="prestamo-compromiso-wrap"><label>Compromiso de devolución</label><input type="date" id="prestamo-compromiso"></div>
                 </div>
                 <button type="button" class="prestamos-action-btn" onclick="usarUbicacionPrestamo()"><i class="fa-solid fa-location-crosshairs"></i> Usar mi ubicación actual</button>
@@ -2763,6 +2770,7 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
             categoria: document.getElementById('prod-categoria').value,
             unidad_medida: document.getElementById('prod-unidad').value,
             costo: parseFloat(document.getElementById('prod-costo').value) || 0,
+            precio_fabrica: document.getElementById('prod-fabrica').value === '' ? null : document.getElementById('prod-fabrica').valueAsNumber,
             precio_venta: parseFloat(document.getElementById('prod-precio').value) || 0,
             precio_mayorista: precioMayoristaRaw === '' ? null : parseFloat(precioMayoristaRaw),
             precio_especial: precioEspecialRaw === '' ? null : parseFloat(precioEspecialRaw),
@@ -2792,6 +2800,7 @@ function abrirEditarProducto(id) {
     document.getElementById('edit-prod-categoria').value = p.categoria;
     document.getElementById('edit-prod-unidad').value = p.unidad_medida || 'unidad';
     document.getElementById('edit-prod-costo').value = p.costo || 0;
+    document.getElementById('edit-prod-fabrica').value = p.precio_fabrica ?? '';
     document.getElementById('edit-prod-precio').value = p.precio_venta;
     document.getElementById('edit-prod-precio-mayorista').value = (p.precio_mayorista != null && p.precio_mayorista !== '') ? p.precio_mayorista : '';
     document.getElementById('edit-prod-precio-especial').value = (p.precio_especial != null && p.precio_especial !== '') ? p.precio_especial : '';
@@ -2816,6 +2825,7 @@ async function guardarEdicionProducto() {
             categoria: document.getElementById('edit-prod-categoria').value,
             unidad_medida: document.getElementById('edit-prod-unidad').value,
             costo: parseFloat(document.getElementById('edit-prod-costo').value) || 0,
+            precio_fabrica: document.getElementById('edit-prod-fabrica').value === '' ? null : document.getElementById('edit-prod-fabrica').valueAsNumber,
             precio_venta: parseFloat(document.getElementById('edit-prod-precio').value) || 0,
             precio_mayorista: precioMayoristaRaw === '' ? null : parseFloat(precioMayoristaRaw),
             precio_especial: precioEspecialRaw === '' ? null : parseFloat(precioEspecialRaw),
@@ -4239,10 +4249,24 @@ const JR=(function informesDeFlota(){
    for(const [id,n] of new Map(pares))select.add(new Option(n,id));
    select.value=prev; if(select.selectedIndex<0)select.selectedIndex=0;
  }
+ async function notas(turno){
+   const caja=el('notas');
+   caja.textContent='Consultando saldos…';
+   try{
+     const {data,error}=await supabaseClient.rpc('rpc_notas_jornada');
+     if(turno!==serie)return;
+     if(error||!Array.isArray(data))throw Error();
+     caja.innerHTML=data.length?'<p>Saldos actuales de todas las unidades, independientes de las fechas del informe.</p>'+tabla(
+       ['Cliente','Chofer','Vencimiento','Importe','Saldo'],data.map(n=>[esc(n.cliente),esc(n.chofer),
+         fecha(n.vence)+(n.vence<hoy()?' · Vencida':''),dinero(n.importe),dinero(n.pendiente)]),
+       ['Total','','','',dinero(suma(data,'pendiente'))]):'Sin notas pendientes.';
+   }catch{if(turno===serie)caja.textContent='No se pudieron consultar los créditos. Verifica la actualización de Supabase.'}
+ }
  async function cargar(){
    const id=++serie,desde=el('desde').value,hasta=el('hasta').value;
    datos=[];visibles=[];el('lista').replaceChildren();
    if(!desde||!hasta||hasta<desde){el('info').textContent='Revisa el inicio y el fin del periodo.';return}
+   notas(id);
    el('info').textContent='Consultando ventas y declaraciones…';
    try{
      const {data,error}=await supabaseClient.rpc('rpc_informe_jornadas',{p_desde:desde,p_hasta:hasta});
@@ -4273,7 +4297,7 @@ const JR=(function informesDeFlota(){
  const tabla=(h,rows,foot)=>`<div class="jr-scroll"><table><thead>${tr(h,'th')}</thead><tbody>${rows.map(r=>tr(r)).join('')}</tbody>${foot?'<tfoot>'+tr(foot)+'</tfoot>':''}</table></div>`;
  function resumen(lista){
    const unidades=agrupar(lista);
-   return tabla(['Camioneta','Ventas','Efectivo','QR','Transf.','Crédito','Otros','Total','Comisión'],
+   return tabla(['Camioneta','Ventas','Efectivo','QR','Transf.','Crédito','Otros','Total','Comisión bruta'],
     unidades.map(u=>[esc(u.nombre),...totales(u.ventas)]),['Total',...totales(unidades.flatMap(u=>u.ventas))]);
  }
  function productos(u,j){
@@ -4285,9 +4309,10 @@ const JR=(function informesDeFlota(){
      const valor=j.recepcion?.retornos?.[u.id+'/'+p.producto_id];
      const dif=valor!=null&&p.saldo!=null?valor-p.saldo:null;
      return [esc(p.nombre||'Producto'),...ds,p.saldo??'–',valor??'–',dif?`<b class="jr-dif">${dif}</b>`:dif??'–',cant,
+       [...new Set(precios.map(x=>x[2]==null?'–':dinero(x[2])))].join(' / ')||'–',
        [...new Set(precios.map(x=>x[1]))].map(dinero).join(' / ')||'–',dinero(sub)];
    });
-   return tabla(['Producto',...columnas,'Saldo','Retorno','Dif.','Vendidos','Precio','Subtotal'],filas);
+   return tabla(['Producto',...columnas,'Saldo','Retorno','Dif.','Vendidos','Fábrica','Precio','Subtotal'],filas);
  }
  function detalle(j){
    const r=j.resumen,a=j.recepcion,h=j.historial||[];
@@ -4295,7 +4320,7 @@ const JR=(function informesDeFlota(){
    for(const u of j.unidades){
      html+=`<h4>${esc(u.nombre)} · ${suma(u.ventas,'vacios_devueltos')} vacíos registrados</h4>`+productos(u,j);
      html+='<p>D1, D2… indican cargas registradas durante el día. El saldo es la existencia al declarar. Un guion indica que no hay dato.</p>';
-     html+=tabla(['Cliente','Fecha y hora','Pago','Vacíos','Venta'],u.ventas.map(v=>[esc(v.cliente||'Venta libre'),hora(v.created_at),esc(v.metodo_pago||'Sin método'),v.vacios_devueltos||0,dinero(v.total)]));
+     html+=tabla(['Cliente','Fecha y hora','Pago','Vacíos','Venta'],u.ventas.map(v=>[esc(v.cliente||'Venta libre'),hora(v.created_at),esc(v.metodo_pago||'Sin método')+(j.estado==='aprobada'&&a?.facturas?.includes(v.id)?' · IT 3 %':''),v.vacios_devueltos||0,dinero(v.total)]));
    }
    if(j.parcial)return html+'<p>Vista parcial. Selecciona todas las camionetas para consultar la declaración completa y revisarla.</p>';
    if(!r)return html+'<p>El chofer aún no ha enviado la liquidación.</p>';
@@ -4306,11 +4331,74 @@ const JR=(function informesDeFlota(){
    html+=tabla(['Concepto','Esperado','Declarado','Dif. declarada','Recibido','Dif. recibida'],[
      ['Efectivo',dinero(r.esperado),dinero(j.efectivo),dinero(j.efectivo-r.esperado),a?dinero(a.efectivo):'–',a?dinero(a.efectivo-r.esperado):'–'],
      ['Vacíos',r.vacios,j.vacios,j.vacios-r.vacios,a?.vacios??'–',a?a.vacios-r.vacios:'–']]);
+   html+='<p>Vacíos de competencia declarados · '+(r.competencia??'Sin dato')+'</p>';
+   if(r.mantenimiento!=null){
+     html+='<p>Crédito retenido '+dinero(r.credito_retenido)+' · Recuperado '+dinero(r.recuperado)+' · Aporte diario '+dinero(r.mantenimiento)+'</p>';
+     if(r.recuperaciones?.length)html+=tabla(['Cobro','Venta original','Importe'],r.recuperaciones.map(n=>[esc(n.cliente),esc(n.venta.slice(0,8)),dinero(n.monto)]));
+     if(a?.unidad_aporte)html+='<p>Fondo de mantenimiento · '+esc(r.unidades_aporte.find(x=>x.id===a.unidad_aporte)?.nombre||'')+'</p>';
+   }
+   if(j.estado==='aprobada'&&a?.calculo){
+     const c=a.calculo;
+     html+='<h4>Comisión aprobada</h4>'+tabla(['Concepto','Importe'],[
+       ['Comisión bruta',dinero(c.bruta)],
+       ...(c.mantenimiento==null?[]:[['− Ventas a crédito',dinero(c.credito_retenido)],['+ Cobros recuperados',dinero(c.recuperado)],
+         ['Comisión disponible',dinero(c.disponible)],['− Caja chica',dinero(c.mantenimiento)]]),
+       ['Etiquetas · '+c.competencia+' × Bs 1',dinero(c.etiquetas)],
+       ['Faltantes cobrados · '+c.cobrables+' de '+c.faltantes+' × Bs 35',dinero(c.envases)],
+       ['IT · 3 % sobre '+dinero(c.base_it),dinero(c.it)]],['Comisión neta',dinero(c.neta)]);
+   }
    if(j.nota)html+=`<p>Nota del chofer · ${esc(j.nota)}</p>`;
    if(h.length)html+='<h4>Historial de revisión</h4>'+h.map(x=>`<p>${hora(x.fecha)} · ${esc(x.operador)} · ${x.accion==='reabrir'?'Reabierta':estado[x.estado]} ${esc(x.nota||'')}${x.recepcion&&x.accion==='aprobar'?' · '+dinero(x.recepcion.efectivo)+' y '+x.recepcion.vacios+' vacíos':''}</p>`).join('');
    return html;
  }
  const firma='<div class="jr-sign"><span>Firma del chofer</span><span>Firma de administración</span></div>';
+ function ajustes(j,i,input){
+   const anterior=j.recepcion;
+   const ventas=j.archivo.flatMap(u=>u.ventas.map(v=>({...v,unidad:u.nombre})));
+   const opciones=j.resumen.unidades_aporte||[];
+   const fondo=j.resumen.mantenimiento?'<label>Camioneta que recibe los Bs 50<select name="unidad_aporte" required '+(anterior?.unidad_aporte?'disabled':'')+'>'+
+     (opciones.length>1?'<option value="">Selecciona una camioneta</option>':'')+
+     opciones.map(u=>'<option value="'+esc(u.id)+'" '+(anterior?.unidad_aporte===u.id?'selected':'')+'>'+esc(u.nombre)+'</option>').join('')+'</select></label>':'';
+   return fondo+'<h4>Descuentos de la jornada</h4><div class="jr-tools">'+
+     input('competencia','Vacíos de competencia incluidos en el total',anterior?.competencia??j.resumen.competencia??0)+
+     input('cobrables','Faltantes que se descuentan al chofer',anterior?.cobrables??0)+'</div>'+
+     '<p>Descuenta solo faltantes verificados. Excluye préstamos autorizados y botellones ya vendidos. Documenta en la nota el motivo y las referencias. Este descuento no registra otra venta.</p>'+
+     '<fieldset><legend>IT del vendedor · 3 %</legend>Marca únicamente las ventas con factura a las que corresponde el descuento.'+
+     ventas.map(v=>'<label class="jr-factura"><input type="checkbox" name="factura" value="'+esc(v.id)+'" '+(anterior?.facturas?.includes(v.id)?'checked':'')+'> '+
+       esc(v.unidad)+' · '+hora(v.created_at)+' · '+esc(v.cliente||'Venta libre')+' · '+dinero(v.total)+'</label>').join('')+
+     '</fieldset><output id="jr-prev'+i+'" aria-live="polite"></output>';
+ }
+ function recepcion(f){
+   const a={retornos:{},facturas:[],unidad_aporte:f.elements.unidad_aporte?.value||null};
+   for(const campo of f.querySelectorAll('input')){
+     if(campo.name==='factura'){if(campo.checked)a.facturas.push(campo.value);continue}
+     (campo.name.includes('/')?a.retornos:a)[campo.name]=campo.valueAsNumber;
+   }
+   return a;
+ }
+ function vistaComision(j,a){
+   const ventas=j.archivo.flatMap(u=>u.ventas);
+   const centavos=n=>Math.round(Number(n)*100);
+   const bruta=ventas.reduce((s,v)=>s+centavos(v.comision||0),0);
+   const it=ventas.filter(v=>a.facturas.includes(v.id)).reduce((s,v)=>s+Math.floor((centavos(v.total)*3+50)/100),0);
+   const envases=35*a.cobrables;
+   const r=j.resumen||{},retenido=centavos(r.credito_retenido||0),recuperado=centavos(r.recuperado||0),aporte=centavos(r.mantenimiento||0);
+   const disponible=bruta-retenido+recuperado;
+   return {bruta:bruta/100,disponible:disponible/100,it:it/100,envases,etiquetas:a.competencia,neta:(disponible-aporte-it-100*(envases+a.competencia))/100};
+ }
+ function anticipar(i){
+   const f=el('form'+i),j=visibles[i],salida=el('prev'+i);
+   if(!salida)return;
+   const a=recepcion(f),faltan=Math.max(0,j.resumen.vacios-a.vacios);
+   f.elements.competencia.max=Number.isFinite(a.vacios)?String(a.vacios):'';
+   f.elements.cobrables.max=Number.isFinite(faltan)?String(faltan):'';
+   if(!Number.isFinite(faltan)){salida.textContent='Indica los vacíos recibidos para calcular las diferencias.';return}
+   if(!f.elements.cobrables.validity.valid||!f.elements.competencia.validity.valid){
+     salida.textContent='Revisa el conteo. Faltan '+faltan+' y recibiste '+a.vacios+' vacíos en total.';return
+   }
+   const c=vistaComision(j,a);
+   salida.textContent='Faltantes '+faltan+' · Sin descuento '+(faltan-a.cobrables)+' · Bruta '+dinero(c.bruta)+' · Disponible tras créditos y cobros '+dinero(c.disponible)+' − aporte '+dinero(j.resumen.mantenimiento||0)+' − etiquetas '+dinero(c.etiquetas)+' − botellones '+dinero(c.envases)+' − IT '+dinero(c.it)+' = comisión neta '+dinero(c.neta)+(c.neta<0?' · Saldo negativo. Verifica con el propietario antes de aprobar.':'');
+ }
  function acciones(j,i){
    const boton=(accion,label,clase='')=>`<button type="button" class="${clase}" onclick="JR.revisar(${i},'${accion}')">${label}</button>`;
    let html=`<div class="jr-actions"><button class="sec" onclick="JR.imprimir(${i})">Imprimir / PDF</button></div>`;
@@ -4322,8 +4410,8 @@ const JR=(function informesDeFlota(){
      j.archivo.flatMap(u=>u.productos.map(p=>{
        const k=u.id+'/'+p.producto_id;
        return input(k,u.nombre+' · Retorno de '+p.nombre,j.recepcion?.retornos?.[k]);
-     })).join('')+'</div>';
-   return html+`<form id="jr-form${i}" onsubmit="return false">${campos}<label>Motivo o resolución<textarea name="nota" rows="2" maxlength="500" placeholder="Obligatorio ante diferencias, observación o reapertura"></textarea></label>
+     })).join('')+'</div>'+ajustes(j,i,input);
+   return html+`<form id="jr-form${i}" oninput="JR.anticipar(${i})" onsubmit="return false">${campos}<label>Motivo o resolución<textarea name="nota" rows="2" maxlength="500" placeholder="Obligatorio ante diferencias, observación o reapertura"></textarea></label>
     <div class="jr-actions">${aprobado?boton('reabrir','Reabrir revisión','warn'):boton('aprobar',j.estado==='observada'?'Resolver y aprobar':'Aprobar liquidación')+(j.estado==='pendiente'?boton('observar','Observar','warn'):'')}</div></form>`;
  }
  function render(){
@@ -4340,11 +4428,11 @@ const JR=(function informesDeFlota(){
  async function revisar(i,accion){
    if(operando)return;
    const j=visibles[i],f=el('form'+i),nota=f.elements.nota.value.trim();
-   if(accion==='aprobar'&&!f.reportValidity())return;
+   if(accion==='aprobar'){anticipar(i);if(!f.reportValidity())return;}
    if((accion!=='aprobar'||j.estado==='observada')&&!nota)return alert('Escribe el motivo o la resolución.');
-   const a={retornos:{}};
-   for(const campo of f.querySelectorAll('input'))(campo.name.includes('/')?a.retornos:a)[campo.name]=campo.valueAsNumber;
-   if(!confirm(`¿Confirmas que deseas ${accion} la liquidación de ${j.nombre} del ${fecha(j.dia)}?`))return;
+   const a=recepcion(f);
+   const importe=accion==='aprobar'?' Comisión neta '+dinero(vistaComision(j,a).neta)+'.':'';
+   if(!confirm(`¿Confirmas que deseas ${accion} la liquidación de ${j.nombre} del ${fecha(j.dia)}?${importe}`))return;
    operando=true;
    try{
      const {error}=await supabaseClient.rpc('rpc_revisar_jornada',{p_chofer:j.chofer_id,p_dia:j.dia,p_revision:j.revision,p_accion:accion,p_nota:nota,p_recepcion:accion==='aprobar'?a:null,p_archivo:j.archivo});
@@ -4368,7 +4456,7 @@ const JR=(function informesDeFlota(){
  }
  function archivo(){el('estado').value='aprobada';return cargar()}
  function abrir(){return el('desde').value?cargar():periodo()}
- return {abrir,periodo,personal,cargar,archivo,render,imprimir,revisar,agrupar,totales};
+ return {abrir,periodo,personal,cargar,archivo,render,imprimir,revisar,agrupar,totales,anticipar,vistaComision};
 })();
 function abrirLiquidacionSemanaModal(tabInicial = 'informes') {
     const modal = document.getElementById('liquidacionSemanaModal');
@@ -6707,7 +6795,7 @@ function prestamoCard(p, modo) {
         : '';
 
     let botones = `<button type="button" class="prestamo-btn ghost" onclick="abrirDetallePrestamo('${p.id}')"><i class="fa-solid fa-eye"></i> Ver</button>`;
-    if (modo === 'aprobar') {
+    if (modo === 'aprobar' && porConsumo && aqProfile?.rol!=='propietario') { botones+=' Requiere al propietario'; } else if (modo === 'aprobar') {
         botones = `
             <button type="button" class="prestamo-btn success" onclick="aprobarPrestamo('${p.id}')"><i class="fa-solid fa-check"></i> Aprobar</button>
             <button type="button" class="prestamo-btn danger" onclick="rechazarPrestamo('${p.id}')"><i class="fa-solid fa-xmark"></i> Rechazar</button>
@@ -7048,7 +7136,22 @@ function prestamoClienteCambio() {
     }
 }
 
+function plazoPrestamoValido(inicio,fin){
+    const dias=(Date.parse(fin)-Date.parse(inicio))/86400000;
+    return Number.isInteger(dias)&&dias>=0&&dias<=7;
+}
+function limitarFechaPrestamo(prefijo){
+    const desde=document.getElementById(prefijo+'-fecha');
+    const hasta=document.getElementById(prefijo+'-compromiso');
+    if(!desde?.value||!hasta)return;
+    const limite=new Date(desde.value+'T12:00:00Z');
+    limite.setUTCDate(limite.getUTCDate()+7);
+    hasta.min=desde.value;
+    hasta.max=limite.toISOString().slice(0,10);
+}
+
 function prestamoTipoCambio() {
+    limitarFechaPrestamo("prestamo");
     const tipo = valPrestamo('prestamo-tipo-prestamo') || 'Con devolucion';
     const esConsumo = tipo === 'Por consumo';
     const wrap = document.getElementById('prestamo-compromiso-wrap');
@@ -7062,8 +7165,8 @@ function prestamoTipoCambio() {
     }
     if (help) {
         help.textContent = esConsumo
-            ? 'Sin fecha de recuperación: contrato indefinido. El equipo queda en poder del cliente.'
-            : 'El equipo se presta con una fecha de recuperación definida.';
+            ? 'Sin fecha de devolución. Requiere autorización del propietario.'
+            : 'La devolución debe acordarse dentro de los 7 días del préstamo.';
     }
 }
 
@@ -7241,6 +7344,8 @@ async function guardarPrestamoAdmin(e) {
         const tipoPrestamo = valPrestamo('prestamo-tipo-prestamo') || 'Con devolucion';
         const fechaCompromiso = tipoPrestamo === 'Por consumo' ? null : (valPrestamo('prestamo-compromiso') || null);
 
+        if (fechaCompromiso && !plazoPrestamoValido(valPrestamo('prestamo-fecha')||hoyISO(),fechaCompromiso)) return alert('La devolución debe ser entre la fecha del préstamo y los 7 días siguientes.');
+        if (tipoPrestamo === 'Por consumo' && aqProfile?.rol!=='propietario') return alert('Para registrar un préstamo indefinido desde administración se requiere al propietario.');
         if (tipoPrestamo === 'Con devolucion' && !fechaCompromiso) {
             return alert('Indique la fecha de recuperación para un préstamo con devolución.');
         }
@@ -7464,7 +7569,8 @@ function renderDetallePrestamo(p) {
 
     const acciones = [];
     if (esPendiente) {
-        acciones.push(`<button type="button" class="prestamo-btn success" onclick="aprobarPrestamo('${p.id}')"><i class="fa-solid fa-check"></i> Aprobar</button>`);
+        if (p.tipo_prestamo==='Por consumo' && aqProfile?.rol!=='propietario') acciones.push('<small>Requiere al propietario</small>');
+        else acciones.push(`<button type="button" class="prestamo-btn success" onclick="aprobarPrestamo('${p.id}')"><i class="fa-solid fa-check"></i> Aprobar</button>`);
         acciones.push(`<button type="button" class="prestamo-btn danger" onclick="rechazarPrestamo('${p.id}')"><i class="fa-solid fa-xmark"></i> Rechazar</button>`);
     }
     if (puedeDevolver) {

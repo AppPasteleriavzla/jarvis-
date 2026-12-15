@@ -63,3 +63,23 @@ const agrupado = jr.agrupar([{unidades:[{id:'a',nombre:'Uno',ventas:[venta]}]},
     {unidades:[{id:'a',nombre:'Uno',ventas:[{...venta,metodo_pago:'QR'}]},{id:'b',nombre:'Dos',ventas:[]}]}]);
 assert.equal(agrupado.length,2);
 assert.deepEqual([...jr.totales(agrupado[0].ventas)],[2,'100','100','0','0','0','200','20']);
+
+const informe={archivo:[{ventas:[{id:'a',total:200,comision:142},{id:'b',total:344,comision:0}]}]};
+assert.equal(jr.vistaComision(informe,{competencia:5,cobrables:1,facturas:['a']}).neta,96);
+assert.equal(jr.vistaComision(informe,{competencia:0,cobrables:0,facturas:[]}).neta,142);
+for(const pagina of [html,panel]){
+  vm.runInContext(pagina.slice(pagina.indexOf('function plazoPrestamoValido'),pagina.indexOf('function limitarFechaPrestamo')),ctx);
+  assert.equal(ctx.plazoPrestamoValido('2026-12-29','2027-01-05'),true);
+  assert.equal(ctx.plazoPrestamoValido('2026-12-29','2027-01-06'),false);
+}
+const sql=leer('liquidacion_diaria_chofer.sql');
+assert.equal(sql.match(/^commit;/gm)?.length,1);
+assert.ok(sql.trimEnd().endsWith('commit;'));
+const dia=(comision,credito_retenido,recuperado)=>jr.vistaComision({
+    resumen:{credito_retenido,recuperado,mantenimiento:50},archivo:[{ventas:[{comision,total:500}]}]
+},{competencia:0,cobrables:0,facturas:[]});
+assert.equal(dia(400,50,0).neta,300);
+assert.equal(dia(300,0,50).neta,300);
+assert.equal(dia(400,50,20).neta,320);
+assert.equal(dia(30,0,0).neta,-20);
+assert.match(sql,/public\.aq_comision_revisada/);

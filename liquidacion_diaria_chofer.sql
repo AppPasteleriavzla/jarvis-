@@ -1,5 +1,97 @@
 -- Ejecutar en Supabase antes de publicar el HTML. Declaración independiente del corte oficial.
 begin;
+-- Reglas comerciales para nuevas ventas. Sin precio de fábrica se conserva la comisión anterior.
+alter table public.productos add column if not exists precio_fabrica numeric(14,2)
+  check (precio_fabrica >= 0 and precio_fabrica < 1e12);
+alter table public.entregas_detalles add column if not exists precio_fabrica numeric(14,2);
+create or replace function public.aq_margen_fabrica() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if tg_op='INSERT' then
+   select p.precio_fabrica into new.precio_fabrica from public.productos p
+     join public.entregas e on e.id=new.entrega_id
+     where p.id=new.producto_id and e.flota_id is not null and coalesce(e.estado,'Entregado')='Entregado';
+ else
+   new.precio_fabrica:=old.precio_fabrica;
+ end if;
+ if new.precio_fabrica is not null then
+   new.comision_unitaria:=round(new.precio_unitario::numeric-new.precio_fabrica,2);
+ end if;
+ return new;
+end $$;
+drop trigger if exists aq_margen_fabrica on public.entregas_detalles;
+create trigger aq_margen_fabrica before insert or update of precio_fabrica,precio_unitario,comision_unitaria
+ on public.entregas_detalles for each row execute function public.aq_margen_fabrica();
+
+-- La función existente registra el tipo de préstamo en una segunda operación.
+-- La ausencia de compromiso identifica una solicitud por consumo desde el alta.
+create or replace function public.aq_plazo_prestamo() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if tg_op='UPDATE' and new.fecha_compromiso is not distinct from old.fecha_compromiso
+    and new.fecha_prestamo is not distinct from old.fecha_prestamo
+    and new.tipo_prestamo is not distinct from old.tipo_prestamo
+    and (new.estado_aprobacion is not distinct from old.estado_aprobacion or new.estado_aprobacion<>'Aprobado')
+ then return new; end if;
+ if new.fecha_compromiso is null then
+   if tg_op='UPDATE' and new.tipo_prestamo is distinct from 'Por consumo' then
+      raise exception 'Indica la fecha de devolución del préstamo temporal.';
+   end if;
+   new.tipo_prestamo:='Por consumo';
+   if new.estado_aprobacion='Aprobado' and public.fn_aquapanel_es_propietario() is not true then
+      raise exception 'Solo el propietario puede autorizar préstamos por consumo.';
+   end if;
+ elsif new.tipo_prestamo='Por consumo' then
+   raise exception 'El préstamo por consumo no lleva fecha de devolución.';
+ elsif new.fecha_prestamo is null or new.fecha_compromiso::date-new.fecha_prestamo::date not between 0 and 7 then
+   raise exception 'Indica una fecha de devolución dentro de los siete días del préstamo.';
+ end if;
+ return new;
+end $$;
+do $instalar$
+begin
+ if to_regclass('public.prestamos') is not null then
+   drop trigger if exists aq_plazo_prestamo on public.prestamos;
+   create trigger aq_plazo_prestamo before insert or update of fecha_prestamo,fecha_compromiso,tipo_prestamo,estado_aprobacion
+   on public.prestamos for each row execute function public.aq_plazo_prestamo();
+ end if;
+end $instalar$;
+
+-- Cálculo único de cada revisión, sin duplicar ventas, movimientos de caja ni aportes.
+create or replace function public.aq_comision_revisada(archivo jsonb,esperados integer,rec jsonb)
+returns jsonb language plpgsql immutable set search_path=public,pg_temp as $$
+declare
+ recibidos integer:=(rec->>'vacios')::integer;
+ competencia integer;
+ faltantes integer:=greatest(esperados-recibidos,0);
+ cobrables integer;
+ ids jsonb:=coalesce(rec->'facturas','[]'::jsonb);
+ base numeric;
+ bruta numeric;
+ seleccionadas int;
+ it numeric;
+begin
+ if coalesce(rec->>'competencia','0') !~ '^[0-9]{1,9}$'
+    or coalesce(rec->>'cobrables','0') !~ '^[0-9]{1,9}$'
+    or jsonb_typeof(ids)<>'array' then raise exception 'Revisa los envases y facturas.'; end if;
+ competencia:=coalesce((rec->>'competencia')::int,0);
+ cobrables:=coalesce((rec->>'cobrables')::int,0);
+ if competencia>recibidos then raise exception 'Los de competencia ya están incluidos en los vacíos recibidos.'; end if;
+ if cobrables>faltantes then raise exception 'No puedes descontar más envases que los faltantes.'; end if;
+ if faltantes>0 and not (rec ? 'cobrables') then raise exception 'Clasifica los faltantes antes de aprobar.'; end if;
+ select coalesce(sum((v.value->>'comision')::numeric),0),
+        coalesce(sum((v.value->>'total')::numeric) filter(where ids ? (v.value->>'id')),0),
+        coalesce(sum(round((v.value->>'total')::numeric*0.03,2)) filter(where ids ? (v.value->>'id')),0),
+        count(*) filter(where ids ? (v.value->>'id'))
+ into bruta,base,it,seleccionadas
+ from jsonb_array_elements(archivo) u cross join lateral jsonb_array_elements(u.value->'ventas') v;
+ if seleccionadas<>jsonb_array_length(ids) then raise exception 'Hay facturas repetidas o ajenas al cierre.'; end if;
+ return jsonb_build_object('bruta',round(bruta,2),'competencia',competencia,'etiquetas',competencia*1,
+   'faltantes',faltantes,'cobrables',cobrables,'envases',cobrables::numeric*35,
+   'base_it',base,'it',it,'neta',round(bruta,2)-competencia-cobrables::numeric*35-it);
+end $$;
+revoke all on function public.aq_comision_revisada(jsonb,integer,jsonb) from public,anon,authenticated;
+
 create table if not exists public.liquidaciones_diarias (
   chofer_id uuid not null references public.choferes(id),
   dia date not null,
@@ -20,6 +112,92 @@ using (public.fn_aquapanel_usuario_activo() and (
   public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('flota.ver')
   or (public.fn_aquapanel_es_chofer() and chofer_id = public.fn_aquapanel_chofer_actual())
 ));
+
+-- Notas de ventas nuevas. Los abonos se aplican al saldo más antiguo del cliente.
+create table if not exists public.aq_notas_credito (
+ venta uuid primary key references public.entregas(id), cliente_id uuid not null,
+ chofer_id uuid not null, flota_id uuid not null, cliente text, fecha timestamptz not null,
+ importe numeric(14,2) not null, pendiente numeric(14,2) not null check(pendiente between 0 and importe)
+);
+create index if not exists aq_notas_cliente on public.aq_notas_credito(cliente_id,fecha) where pendiente>0;
+create table if not exists public.aq_recuperaciones (
+ abono text not null, venta uuid references public.aq_notas_credito(venta),
+ fecha timestamptz not null, importe numeric(14,2) not null check(importe>0),
+ aplicado date, primary key(abono,venta)
+);
+create table if not exists public.aq_aportes_cierre (
+ chofer_id uuid, dia date, flota_id uuid not null, primary key(chofer_id,dia), unique(flota_id,dia)
+);
+alter table public.aq_notas_credito enable row level security;
+alter table public.aq_recuperaciones enable row level security;
+alter table public.aq_aportes_cierre enable row level security;
+revoke all on public.aq_notas_credito,public.aq_recuperaciones,public.aq_aportes_cierre from public,anon,authenticated;
+
+create or replace function public.aq_nota_venta() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare vendedor uuid;
+begin
+ if tg_op='UPDATE' and exists(select 1 from public.aq_notas_credito where venta=old.id) then
+   if row(old.total,old.estado,old.cliente_id,old.flota_id,old.metodo_pago) is distinct from
+      row(new.total,new.estado,new.cliente_id,new.flota_id,new.metodo_pago) then
+     raise exception 'Esta venta tiene una nota vinculada. Revisa la cobranza antes de modificarla.';
+   end if;
+   return new;
+ end if;
+ if tg_op='UPDATE' and old.metodo_pago='Crédito' and coalesce(old.estado,'Entregado')='Entregado' then return new; end if;
+ if new.metodo_pago='Crédito' and coalesce(new.estado,'Entregado')='Entregado' and new.total>0 then
+   select chofer_id into vendedor from public.flota where id=new.flota_id;
+   if vendedor is null then return new; end if;
+   if new.cliente_id is null then raise exception 'Selecciona un cliente para vender a crédito.'; end if;
+   insert into public.aq_notas_credito values(new.id,new.cliente_id,vendedor,new.flota_id,new.cliente,new.created_at,new.total,new.total);
+ end if;
+ return new;
+end $$;
+drop trigger if exists aq_nota_venta on public.entregas;
+create trigger aq_nota_venta after insert or update of estado,metodo_pago,total,cliente_id,flota_id on public.entregas
+ for each row execute function public.aq_nota_venta();
+
+create or replace function public.aq_aplicar_abono() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare n public.aq_notas_credito; resto numeric; parte numeric;
+begin
+ if tg_op<>'INSERT' then
+   if exists(select 1 from public.aq_recuperaciones where abono=old.id::text) then
+     raise exception 'El abono ya está aplicado a una nota de venta.';
+   end if;
+   return old;
+ end if;
+ resto:=new.monto;
+ if new.cliente_id is null or resto is null or resto<=0 then return new; end if;
+ for n in select * from public.aq_notas_credito where cliente_id=new.cliente_id and pendiente>0
+   and fecha<=new.created_at order by fecha,venta for update loop
+   parte:=least(resto,n.pendiente);
+   insert into public.aq_recuperaciones(abono,venta,fecha,importe) values(new.id::text,n.venta,new.created_at,parte);
+   update public.aq_notas_credito set pendiente=pendiente-parte where venta=n.venta;
+   resto:=resto-parte;
+   exit when resto<=0;
+ end loop;
+ return new;
+end $$;
+drop trigger if exists aq_aplicar_abono on public.abonos;
+create trigger aq_aplicar_abono after insert or delete or update of monto,cliente_id on public.abonos
+ for each row execute function public.aq_aplicar_abono();
+
+create or replace function public.rpc_notas_jornada() returns jsonb
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare administrador boolean;
+begin
+ if public.fn_aquapanel_usuario_activo() is not true then raise exception 'Sin acceso'; end if;
+ administrador:=(public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('flota.ver')
+   or public.fn_aquapanel_tiene_permiso('flota.cerrar_ruta')) and public.fn_aquapanel_es_chofer() is not true;
+ return (select coalesce(jsonb_agg(jsonb_build_object('venta',n.venta,'cliente_id',n.cliente_id,
+   'cliente',n.cliente,'chofer',ch.nombre,'chofer_id',n.chofer_id,'flota_id',n.flota_id,
+   'vence',(n.fecha at time zone 'America/La_Paz')::date+1,'pendiente',n.pendiente,'importe',n.importe)
+   order by n.fecha,n.venta),'[]') from public.aq_notas_credito n join public.choferes ch on ch.id=n.chofer_id
+   where n.pendiente>0 and (administrador or (public.fn_aquapanel_es_chofer() and n.chofer_id=public.fn_aquapanel_chofer_actual())));
+end $$;
+revoke all on function public.rpc_notas_jornada() from public,anon;
+grant execute on function public.rpc_notas_jornada() to authenticated;
 
 -- Sin argumentos devuelve la vista previa. La confirmación exige los mismos totales.
 create or replace function public.rpc_jornada_chofer(
@@ -67,14 +245,31 @@ begin
     'abonos',abonos,'gastos',egresos,'esperado',round((efectivo+abonos-egresos)::numeric,2))
     into r from ventas cross join cobros cross join gastos;
 
+  -- La venta fija el vendedor. El cobro cuenta una vez en su siguiente cierre.
+  r:=r||jsonb_build_object(
+    'credito_retenido',(select coalesce(sum(importe),0) from public.aq_notas_credito where chofer_id=c and fecha>=inicio and fecha<fin),
+    'mantenimiento',case when (r->>'entregas')::int>0 then 50 else 0 end,
+    'unidades_aporte',(select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'nombre',f.nombre) order by f.id),'[]')
+      from public.flota f where f.chofer_id=c and exists(select 1 from public.entregas e where e.flota_id=f.id
+        and e.created_at>=inicio and e.created_at<fin and coalesce(e.estado,'Entregado')='Entregado')));
+  select r||jsonb_build_object('recuperado',coalesce(sum(a.importe),0),'recuperaciones',
+      coalesce(jsonb_agg(jsonb_build_object('venta',n.venta,'cliente',n.cliente,'monto',a.importe,'abono',a.abono)
+        order by a.fecha,a.abono,a.venta),'[]')) into r
+    from public.aq_recuperaciones a join public.aq_notas_credito n on n.venta=a.venta
+    where n.chofer_id=c and a.aplicado is null and a.fecha<fin;
   if p_resumen is null then return jsonb_build_object('resumen',r); end if;
-  if r <> p_resumen then raise exception 'Cambió la jornada. Actualiza y revisa los importes.'; end if;
+  if coalesce(p_resumen->>'competencia','0') !~ '^[0-9]{1,9}$' then raise exception 'Revisa los vacíos de la competencia.'; end if;
+  if coalesce((p_resumen->>'competencia')::int,0)>p_vacios then raise exception 'Los de competencia son parte del total de vacíos.'; end if;
+  if r <> (p_resumen-'competencia') then raise exception 'Cambió la jornada. Actualiza y revisa los importes.'; end if;
   if p_efectivo is null or p_efectivo < 0 or p_efectivo >= 1e12 or round(p_efectivo,2) <> p_efectivo
      or p_vacios is null or p_vacios < 0 or length(nota_limpia)>500 then
     raise exception 'Revisa el efectivo, los vacíos y la observación.';
   end if;
   if (p_efectivo <> (r->>'esperado')::numeric or p_vacios <> (r->>'vacios')::bigint)
      and nota_limpia is null then raise exception 'Explica la diferencia antes de cerrar.'; end if;
+  r:=r||jsonb_build_object('competencia',coalesce((p_resumen->>'competencia')::int,0));
+  update public.aq_recuperaciones a set aplicado=d from jsonb_array_elements(r->'recuperaciones') x
+    where a.venta=(x->>'venta')::uuid and a.abono=x->>'abono' and a.aplicado is null;
   insert into public.liquidaciones_diarias(chofer_id,dia,nombre,resumen,efectivo,vacios,nota)
     values (c,d,(select nombre from public.choferes where id=c),r,p_efectivo,p_vacios,nota_limpia)
     returning * into registro;
@@ -155,7 +350,7 @@ with periodo as (
  from public.cargas_diarias a join unidades u on u.id=a.flota_id cross join periodo
  where a.creado>=ini and a.creado<fin
 ), articulos as (
- select v.flota_id,t.producto_id,t.cantidad,t.precio_unitario
+ select v.flota_id,t.producto_id,t.cantidad,t.precio_unitario,t.precio_fabrica
  from ventas v join public.entregas_detalles t on t.entrega_id=v.id
 ), productos_dia as (
  select flota_id,producto_id from articulos union select flota_id,producto_id from cargas
@@ -163,7 +358,7 @@ with periodo as (
  where d=(now() at time zone 'America/La_Paz')::date and (s.cantidad_actual>0 or exists(select 1 from ventas v where v.flota_id=s.flota_id))
 ), detalle as (
  select x.flota_id,x.producto_id,p.nombre,
- (select jsonb_agg(jsonb_build_array(a.cantidad,a.precio_unitario) order by a.precio_unitario,a.cantidad)
+ (select jsonb_agg(jsonb_build_array(a.cantidad,a.precio_unitario,a.precio_fabrica) order by a.precio_unitario,a.cantidad,a.precio_fabrica)
   from articulos a where a.flota_id=x.flota_id and a.producto_id=x.producto_id) precios,
  (select jsonb_agg(jsonb_build_array(k.despacho,k.cantidad) order by k.despacho,k.cantidad)
   from cargas k where k.flota_id=x.flota_id and k.producto_id=x.producto_id) cargas,
@@ -227,6 +422,13 @@ declare
  articulo jsonb;
  clave text;
  diferencia boolean;
+ unidad uuid;
+ anterior uuid;
+ aporte numeric;
+ retenido numeric;
+ recuperado numeric;
+ calculo jsonb;
+ resultado jsonb;
 begin
  if (public.fn_aquapanel_usuario_activo() and (public.fn_aquapanel_es_propietario()
    or public.fn_aquapanel_tiene_permiso('flota.cerrar_ruta'))) is not true
@@ -253,7 +455,43 @@ begin
      if coalesce(p_recepcion->'retornos'->>clave,'') !~ '^[0-9]{1,9}$' then raise exception 'Cuenta los retornos de cada producto.'; end if;
      if (articulo->>'saldo')::numeric is distinct from (p_recepcion->'retornos'->>clave)::numeric then diferencia:=true; end if;
    end loop;
+   if coalesce((j.resumen->>'competencia')::int,0)>0 and not (p_recepcion ? 'competencia') then raise exception 'Confirma los vacíos de competencia.'; end if;
+   p_recepcion:=p_recepcion||jsonb_build_object('calculo',public.aq_comision_revisada(j.archivo,(j.resumen->>'vacios')::int,p_recepcion));
+   if (p_recepcion->'calculo'->>'competencia')::int<>coalesce((j.resumen->>'competencia')::int,0) then diferencia:=true; end if;
    if (diferencia or j.estado='observada') and p_nota is null then raise exception 'Documenta la resolución de las diferencias.'; end if;
+   -- Las declaraciones anteriores a esta versión mantienen sus reglas originales.
+   if j.resumen ? 'mantenimiento' then
+     aporte:=(j.resumen->>'mantenimiento')::numeric;
+     retenido:=(j.resumen->>'credito_retenido')::numeric;
+     recuperado:=(j.resumen->>'recuperado')::numeric;
+     if aporte>0 then
+       unidad:=nullif(p_recepcion->>'unidad_aporte','')::uuid;
+       if unidad is null and jsonb_array_length(j.resumen->'unidades_aporte')=1 then
+         unidad:=(j.resumen->'unidades_aporte'->0->>'id')::uuid;
+       end if;
+       if not exists(select 1 from jsonb_array_elements(j.resumen->'unidades_aporte') f where (f->>'id')::uuid=unidad)
+         then raise exception 'Selecciona la camioneta para el aporte diario.'; end if;
+       select flota_id into anterior from public.aq_aportes_cierre where chofer_id=p_chofer and dia=p_dia;
+       if anterior is not null and anterior<>unidad then raise exception 'Esta jornada ya aportó a otra camioneta.'; end if;
+       if anterior is null then
+         insert into public.aq_aportes_cierre values(p_chofer,p_dia,unidad) on conflict do nothing;
+         if not found then raise exception 'Esta camioneta ya recibió un aporte de otra jornada. Revisa caja chica.'; end if;
+         select to_jsonb(public.rpc_aporte_diario_caja_chica(p_flota_id=>unidad,p_fecha=>p_dia,
+           p_monto=>aporte,p_registrado_por=>operador)) into resultado;
+         if resultado is null or resultado->>'success'='false' or resultado->>'error' is not null then
+           raise exception 'No se confirmó el aporte de caja chica. Revisa los permisos.';
+         end if;
+       end if;
+       if (select count(*) from public.v_caja_chica_detalle where flota_id=unidad and fecha=p_dia and tipo='Aporte')<>1
+          or not exists(select 1 from public.v_caja_chica_detalle where flota_id=unidad and fecha=p_dia and tipo='Aporte' and monto=aporte)
+         then raise exception 'Verifica el aporte de Bs 50 en caja chica. No se guardó la aprobación.'; end if;
+     end if;
+     calculo:=p_recepcion->'calculo';
+     calculo:=calculo||jsonb_build_object('credito_retenido',retenido,'recuperado',recuperado,
+       'disponible',(calculo->>'bruta')::numeric-retenido+recuperado,'mantenimiento',aporte,
+       'neta',(calculo->>'neta')::numeric-retenido+recuperado-aporte);
+     p_recepcion:=p_recepcion||jsonb_build_object('calculo',calculo,'unidad_aporte',unidad);
+   end if;
    j.recepcion:=p_recepcion;
  else raise exception 'Acción no válida para el estado actual.'; end if;
  if destino<>'aprobada' and p_nota is null then raise exception 'Indica el motivo.'; end if;

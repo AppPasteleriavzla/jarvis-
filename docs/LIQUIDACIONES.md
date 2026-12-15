@@ -18,7 +18,20 @@
 
 ## Cómo leer los datos
 
-Las ventas incluyen crédito. El efectivo esperado suma ventas en efectivo y abonos en efectivo y resta egresos en efectivo. La comisión se calcula con los datos registrados en las entregas. La liquidación no deduce nuevamente la comisión ni aplica cargos automáticos por etiquetas o mantenimiento.
+Las ventas incluyen crédito. El efectivo esperado suma ventas en efectivo y abonos en efectivo y resta egresos en efectivo. Los totales de ventas muestran comisión bruta. En el detalle de cada declaración aprobada figura la comisión neta luego de descuentos. Una jornada anterior sin desglose conserva sus datos originales.
+
+## Reglas comerciales
+
+1. En **Productos**, abre cada producto y escribe su **Precio de fábrica** en bolivianos. Se guarda una copia por línea de venta. Para nuevas entregas se calcula (precio cobrado − precio de fábrica) × cantidad. En blanco continúa la comisión anterior. No uses el costo de producción como sustituto del precio de fábrica.
+2. En **Liquidar mi jornada**, el chofer cuenta todos los vacíos e indica cuántos son de competencia. Si entrega 53, cinco de ellos de competencia, escribe 53 y 5. Administración verifica ambos números. El descuento por etiquetas es Bs 5.
+3. Si se esperaban 55 y llegaron 53, administración puede descontar de cero a dos botellones a Bs 35 cada uno. Revisa préstamos y ventas antes de decidir. Para los no cobrados, deja el motivo y la referencia en la nota. Un faltante descontado de la comisión no genera otra venta ni un movimiento de efectivo.
+4. En la revisión marca individualmente las ventas con factura a las que corresponde el IT. El cálculo redondea el 3 % de cada venta al centavo. No se seleccionan facturas por volumen automáticamente. La aplicación no emite facturas fiscales.
+5. Desde la instalación, cada venta nueva a crédito con cliente genera una nota por el importe completo. Se retiene ese importe de la comisión y se recupera con abonos, sin repetir la venta. Las notas vencen al día siguiente. Cada abono se aplica primero a la nota abierta más antigua del cliente, hasta su saldo. Se devuelve la comisión al vendedor original, incluso si otra persona recibe el pago. El dinero físico lo rinde quien lo cobra. Un abono posterior al cierre queda para el próximo cierre del vendedor. Los saldos anteriores a la instalación requieren revisión aparte, especialmente si se mezclan con deudas nuevas.
+   El chofer ve **Por cobrar** en Ruta. Administración ve **Notas por cobrar** en Ventas y aprobaciones. El saldo pendiente es actual y no se limita al periodo del informe.
+   Cada jornada con entregas descuenta Bs 50 de la comisión al aprobarse. Si hay varias camionetas, selecciona una para el fondo. Se verifica el aporte por unidad y fecha. La reapertura conserva la unidad y el aporte original. No repitas el aporte manual ni elimines el movimiento desde Caja Chica. Si el resultado es negativo, revisa el caso con el propietario antes de aprobar. No se crea deuda automática.
+6. En **Préstamos** el compromiso de devolución debe estar dentro de siete días de la entrega. Para uso sin fecha, selecciona **Por consumo**. La solicitud del chofer queda pendiente de autorización del propietario. Registra el cliente y el equipo correspondiente. Las fechas de devolución se controlan al registrar o modificar el plazo.
+
+Para comprobar la instalación local sin subir a GitHub, ejecuta `subir_github.bat --validar`. El BAT verifica los archivos y ejecuta las pruebas locales disponibles. La aplicación de la migración en Supabase es independiente.
 
 D1, D2 y siguientes agrupan por transacción los cambios en la cantidad inicial de la unidad desde la instalación. El saldo corresponde al inventario del momento de la declaración. El informe no reconstruye despachos anteriores a la instalación. Una declaración previa sin detalle se reconstruye con la información disponible y se conserva al revisarla. Para ventas sin cierre, se utiliza la asociación de flota y chofer disponible al consultar. Conviene liquidar antes de reasignar una camioneta.
 
