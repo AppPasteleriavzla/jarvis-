@@ -734,7 +734,33 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
 @media(max-width:767px){#aqHeader{position:relative;padding:10px 12px} .aq-header-right{flex:1 1 100%;justify-content:flex-start}#aqHeader #aqTools{justify-content:flex-start;flex:1 1 100%}#aqHeader .aq-account-actions{flex:1 1 auto}#aqHeader #aqTools button{min-height:40px}#aqBioHome{width:100%;justify-content:center}}
 </style><style id="aqSolicitudesLiveStyle">
 #aqSolBell,#aqSolSound{border:1px solid #ffffff40;background:#ffffff15;color:white;border-radius:9px;padding:7px 9px;cursor:pointer;font:inherit;font-size:12px;font-weight:800;white-space:nowrap}#aqSolBell.has-pending{background:#b91c1c} .aq-sol-badge{background:#dc2626;color:white;border-radius:99px;padding:2px 6px;font-size:10px;font-weight:900;margin-left:4px}#aqSolHome{grid-column:1/-1;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#aqSolToast{grid-column:1/-1;color:#92400e;font-size:12px;font-weight:800}#aqSolStatus{font-size:11px;color:#64748b} @media(max-width:1100px) and (min-width:768px){#aqHeader #aqSolBell,#aqHeader #aqSolSound{padding:5px;font-size:11px}#aqHeader .aq-header-right{gap:4px}}
-</style><link rel="stylesheet" href="agua-guia.css"></head>
+</style><link rel="stylesheet" href="agua-guia.css"><style id="jr-css">
+#liq-tabs{flex-wrap:wrap}
+#liq-panel-informes{font-size:.84rem;color:#173348;line-height:1.5;overflow-wrap:anywhere}
+.jr-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;align-items:end}
+#liq-panel-informes label{display:block;font-size:.78rem;font-weight:700}
+#liq-panel-informes :is(select,input,textarea){font:inherit;color:inherit;width:100%;min-width:0;padding:9px 6px;background:white;border:1px solid #99afbd;border-radius:7px}
+#liq-panel-informes button{padding:10px 12px;cursor:pointer;border:0;border-radius:8px;font:inherit;font-weight:700;background:#0369a1;color:white}
+#liq-panel-informes button:disabled{opacity:.6}
+#liq-panel-informes .sec{background:#e0f2fe;color:#075985}
+#liq-panel-informes .warn{background:#fff1d7;color:#854309}
+#jr-info,.jr-print p{margin:12px 0}
+.jr-scroll{overflow-x:auto;margin:10px 0}
+.jr-print table{border-collapse:collapse;width:100%;font-size:.78rem;font-variant-numeric:tabular-nums}
+.jr-print :is(td,th){text-align:right;padding:7px 6px;border-bottom:1px solid #cbd5e1;white-space:nowrap}
+.jr-print :is(td,th):first-child{text-align:left;white-space:normal;min-width:95px}
+.jr-print th,.jr-print tfoot{background:#e0f2fe;color:#075985;font-weight:bold}
+.jr-print h4,.jr-print h3{margin:14px 0 6px;color:#075985}
+#jr-lista details{border-top:1px solid #b4cbda;padding:10px 0}
+#jr-lista summary{cursor:pointer;font-weight:bold}
+#jr-lista summary span{float:right;color:#92400e}
+#jr-lista .aprobada{color:#047857}
+.jr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.jr-sign{display:flex;justify-content:space-around;gap:32px;margin:48px 0 10px;break-inside:avoid}
+.jr-sign span{border-top:1px solid;width:36%;text-align:center}
+.jr-print .jr-dif{background:#fff1d7;color:#854309}
+</style>
+</head>
 <body>
 
 <header id="aqHeader">
@@ -1229,7 +1255,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
 
             <h3 style="font-size: 0.9rem; font-weight: 800; color: var(--primary-dark); text-align: left;"><i class="fa-solid fa-map-location-dot"></i> Unidades en Ruta</h3>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn-outline" style="border-color: var(--warning); color: #b45309; background: #fffbeb;" onclick="abrirLiquidacionSemanaModal()"><i class="fa-solid fa-scale-balanced"></i> Liquidar Semana / Rezagadas</button>
+                <button class="btn-outline" style="border-color: var(--warning); color: #b45309; background: #fffbeb;" onclick="abrirLiquidacionSemanaModal()"><i class="fa-solid fa-scale-balanced"></i> Liquidaciones y reportes</button>
                 <button class="btn-outline" onclick="exportarGlobalPDF()"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                 <button class="btn-outline btn-export" onclick="exportarGlobalExcel()"><i class="fa-solid fa-file-excel"></i> Excel</button>
             </div>
@@ -1987,17 +2013,32 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
 </div>
 
 <div id="liquidacionSemanaModal" class="modal-overlay">
-    <div class="modal-container" style="max-width: 760px; width: 96%;">
+    <div class="modal-container" style="max-width: 1100px; width: 96%;">
         <div class="modal-header">
-            <h3><i class="fa-solid fa-scale-balanced" style="color:#b45309;"></i> Liquidación Semanal y Rutas Rezagadas</h3>
+            <h3><i class="fa-solid fa-scale-balanced" style="color:#b45309;"></i> Liquidaciones y reportes</h3>
             <button class="modal-close" onclick="cerrarModal('liquidacionSemanaModal')"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="prestamos-tabs" id="liq-tabs" style="margin-bottom:12px;">
+            <button type="button" class="prestamos-tab" data-tab="informes" onclick="cambiarTabLiquidacion('informes', this)">Ventas y aprobaciones</button>
             <button type="button" class="prestamos-tab active" data-tab="rezagadas" onclick="cambiarTabLiquidacion('rezagadas', this)">Rutas abiertas (<span id="liq-tab-rezagadas-count">0</span>)</button>
             <button type="button" class="prestamos-tab" data-tab="semanal" onclick="cambiarTabLiquidacion('semanal', this)">Liquidación por chofer</button>
             <button type="button" class="prestamos-tab" data-tab="cortes" onclick="cambiarTabLiquidacion('cortes', this)">Historial de cortes</button>
         </div>
 
+<div id="liq-panel-informes" style="display:none">
+  <div class="jr-tools">
+    <label>Periodo<select id="jr-periodo" onchange="JR.periodo()"><option value="hoy">Hoy</option><option value="ayer">Ayer</option><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="personal">Personalizado</option></select></label>
+    <label>Desde<input type="date" id="jr-desde" onchange="JR.personal()"></label>
+    <label>Hasta<input type="date" id="jr-hasta" onchange="JR.personal()"></label>
+    <button onclick="JR.cargar()">Consultar</button>
+    <label>Camioneta<select id="jr-unidad" onchange="JR.render()"></select></label>
+    <label>Chofer<select id="jr-chofer" onchange="JR.render()"></select></label>
+    <label>Estado<select id="jr-estado" onchange="JR.render()"><option value="">Todos</option><option value="abierta">Sin enviar</option><option value="pendiente">Pendientes</option><option value="observada">Observadas</option><option value="aprobada">Aprobadas</option></select></label>
+    <button class="sec" onclick="JR.archivo()">Ver archivo aprobado</button>
+  </div>
+  <div id="jr-info" role="status"></div>
+  <div id="jr-lista"></div>
+</div>
         <div id="liq-panel-rezagadas">
             <div class="info-block" style="margin-bottom:10px;">
                 <i class="fa-solid fa-circle-info"></i>
@@ -4167,7 +4208,169 @@ async function confirmarCerrarRuta() {
 // ============================================
 // LIQUIDACIÓN SEMANAL Y RUTAS REZAGADAS
 // ============================================
-function abrirLiquidacionSemanaModal(tabInicial = 'rezagadas') {
+const JR=(function informesDeFlota(){
+ const el=k=>document.getElementById('jr-'+k);
+ const estado={abierta:'Sin enviar',pendiente:'Pendiente',observada:'Observada',aprobada:'Aprobada'};
+ const fecha=d=>d.split('-').reverse().join('/');
+ const hora=s=>new Date(s).toLocaleString('es-BO',{timeZone:'America/La_Paz'});
+ const dinero=n=>fmtBs(Math.round(Number(n)*100)/100);
+ const suma=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
+ const hoy=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'});
+ let datos=[],visibles=[],serie=0,titulo='',operando=false;
+ function periodo(){
+   const tipo=el('periodo').value;
+   if(tipo==='personal')return personal();
+   const d=new Date(hoy()+'T12:00Z');
+   if(tipo==='ayer')d.setUTCDate(d.getUTCDate()-1);
+   el('hasta').value=d.toISOString().slice(0,10);
+   if(tipo==='semana')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
+   if(tipo==='mes')d.setUTCDate(1);
+   el('desde').value=d.toISOString().slice(0,10);
+   return cargar();
+ }
+ function personal(){
+   el('periodo').value='personal';
+   serie++; datos=[]; visibles=[]; el('lista').replaceChildren();
+   el('info').textContent='Pulsa Consultar para aplicar las fechas.';
+ }
+ function opciones(k,t,pares){
+   const select=el(k),prev=select.value;
+   select.replaceChildren(new Option(t,''));
+   for(const [id,n] of new Map(pares))select.add(new Option(n,id));
+   select.value=prev; if(select.selectedIndex<0)select.selectedIndex=0;
+ }
+ async function cargar(){
+   const id=++serie,desde=el('desde').value,hasta=el('hasta').value;
+   datos=[];visibles=[];el('lista').replaceChildren();
+   if(!desde||!hasta||hasta<desde){el('info').textContent='Revisa el inicio y el fin del periodo.';return}
+   el('info').textContent='Consultando ventas y declaraciones…';
+   try{
+     const {data,error}=await supabaseClient.rpc('rpc_informe_jornadas',{p_desde:desde,p_hasta:hasta});
+     if(id!==serie)return;
+     if(error)throw error;
+     datos=data;
+     opciones('unidad','Todas',datos.flatMap(j=>j.archivo.map(u=>[u.id,u.nombre])));
+     opciones('chofer','Todos',datos.map(j=>[j.chofer_id||'sin',j.nombre]));
+     render();
+   }catch(e){
+     if(id===serie)el('info').textContent=e.code==='PGRST202'?'Ejecuta la versión actual de liquidacion_diaria_chofer.sql en Supabase.':'No se pudo consultar. '+e.message;
+   }
+ }
+ function agrupar(lista){
+   const mapa=new Map();
+   for(const j of lista)for(const u of j.unidades){
+     if(!mapa.has(u.id))mapa.set(u.id,{nombre:u.nombre,ventas:[]});
+     mapa.get(u.id).ventas.push(...u.ventas);
+   }
+   return [...mapa.values()];
+ }
+ function totales(v){
+   const pagos=['Efectivo','QR','Transferencia','Crédito'];
+   return [v.length,...pagos.map(m=>dinero(suma(v.filter(x=>x.metodo_pago===m),'total'))),
+     dinero(suma(v.filter(x=>!pagos.includes(x.metodo_pago)),'total')),dinero(suma(v,'total')),dinero(suma(v,'comision'))];
+ }
+ const tr=(a,tag='td')=>'<tr>'+a.map(x=>`<${tag}>${x}</${tag}>`).join('')+'</tr>';
+ const tabla=(h,rows,foot)=>`<div class="jr-scroll"><table><thead>${tr(h,'th')}</thead><tbody>${rows.map(r=>tr(r)).join('')}</tbody>${foot?'<tfoot>'+tr(foot)+'</tfoot>':''}</table></div>`;
+ function resumen(lista){
+   const unidades=agrupar(lista);
+   return tabla(['Camioneta','Ventas','Efectivo','QR','Transf.','Crédito','Otros','Total','Comisión'],
+    unidades.map(u=>[esc(u.nombre),...totales(u.ventas)]),['Total',...totales(unidades.flatMap(u=>u.ventas))]);
+ }
+ function productos(u,j){
+   const cols=Math.max(0,...u.productos.flatMap(p=>(p.cargas||[]).map(x=>x[0])));
+   const columnas=Array.from({length:cols},(_,i)=>'D'+(i+1));
+   const filas=u.productos.map(p=>{
+     const ds=columnas.map((_,i)=>(p.cargas||[]).filter(x=>x[0]===i+1).reduce((s,x)=>s+x[1],0)||'–');
+     const precios=p.precios||[],cant=precios.reduce((s,x)=>s+x[0],0),sub=precios.reduce((s,x)=>s+x[0]*x[1],0);
+     const valor=j.recepcion?.retornos?.[u.id+'/'+p.producto_id];
+     const dif=valor!=null&&p.saldo!=null?valor-p.saldo:null;
+     return [esc(p.nombre||'Producto'),...ds,p.saldo??'–',valor??'–',dif?`<b class="jr-dif">${dif}</b>`:dif??'–',cant,
+       [...new Set(precios.map(x=>x[1]))].map(dinero).join(' / ')||'–',dinero(sub)];
+   });
+   return tabla(['Producto',...columnas,'Saldo','Retorno','Dif.','Vendidos','Precio','Subtotal'],filas);
+ }
+ function detalle(j){
+   const r=j.resumen,a=j.recepcion,h=j.historial||[];
+   let html=`<h3>${fecha(j.dia)} · ${esc(j.nombre)} · ${estado[j.estado]}</h3>`+resumen([j]);
+   for(const u of j.unidades){
+     html+=`<h4>${esc(u.nombre)} · ${suma(u.ventas,'vacios_devueltos')} vacíos registrados</h4>`+productos(u,j);
+     html+='<p>D1, D2… indican cargas registradas durante el día. El saldo es la existencia al declarar. Un guion indica que no hay dato.</p>';
+     html+=tabla(['Cliente','Fecha y hora','Pago','Vacíos','Venta'],u.ventas.map(v=>[esc(v.cliente||'Venta libre'),hora(v.created_at),esc(v.metodo_pago||'Sin método'),v.vacios_devueltos||0,dinero(v.total)]));
+   }
+   if(j.parcial)return html+'<p>Vista parcial. Selecciona todas las camionetas para consultar la declaración completa y revisarla.</p>';
+   if(!r)return html+'<p>El chofer aún no ha enviado la liquidación.</p>';
+   const totalDetalle = suma(j.archivo.flatMap(u=>u.ventas),'total');
+   if(Math.round(totalDetalle*100)!==Math.round(r.ventas*100))html+='<p class="jr-dif">Las ventas declaradas ('+dinero(r.ventas)+') difieren del detalle ('+dinero(totalDetalle)+'). Verifica y documenta la diferencia antes de aprobar.</p>';
+   html+=`<h4>Declaración del chofer · ${hora(j.creado)}</h4>
+     <p>Efectivo ${dinero(r.efectivo)} + abonos ${dinero(r.abonos)} − gastos ${dinero(r.gastos)} = ${dinero(r.esperado)}</p>`;
+   html+=tabla(['Concepto','Esperado','Declarado','Dif. declarada','Recibido','Dif. recibida'],[
+     ['Efectivo',dinero(r.esperado),dinero(j.efectivo),dinero(j.efectivo-r.esperado),a?dinero(a.efectivo):'–',a?dinero(a.efectivo-r.esperado):'–'],
+     ['Vacíos',r.vacios,j.vacios,j.vacios-r.vacios,a?.vacios??'–',a?a.vacios-r.vacios:'–']]);
+   if(j.nota)html+=`<p>Nota del chofer · ${esc(j.nota)}</p>`;
+   if(h.length)html+='<h4>Historial de revisión</h4>'+h.map(x=>`<p>${hora(x.fecha)} · ${esc(x.operador)} · ${x.accion==='reabrir'?'Reabierta':estado[x.estado]} ${esc(x.nota||'')}${x.recepcion&&x.accion==='aprobar'?' · '+dinero(x.recepcion.efectivo)+' y '+x.recepcion.vacios+' vacíos':''}</p>`).join('');
+   return html;
+ }
+ const firma='<div class="jr-sign"><span>Firma del chofer</span><span>Firma de administración</span></div>';
+ function acciones(j,i){
+   const boton=(accion,label,clase='')=>`<button type="button" class="${clase}" onclick="JR.revisar(${i},'${accion}')">${label}</button>`;
+   let html=`<div class="jr-actions"><button class="sec" onclick="JR.imprimir(${i})">Imprimir / PDF</button></div>`;
+   if(j.parcial||!j.resumen||!aqCan('flota.cerrar_ruta'))return html;
+   const aprobado=j.estado==='aprobada';
+   const input=(k,t,v,step=1)=>`<label>${esc(t)}<input type="number" min="0" step="${step}" required name="${k}" value="${esc(String(v??''))}"></label>`;
+   const campos=aprobado?'':`<h4>Confirmar recepción física</h4><p>Registra lo recibido en administración. Estos datos no mueven el inventario ni sustituyen el cierre de ruta.</p><div class="jr-tools">`+
+     input('efectivo','Efectivo recibido (Bs)',j.recepcion?.efectivo,0.01)+input('vacios','Vacíos recibidos',j.recepcion?.vacios)+
+     j.archivo.flatMap(u=>u.productos.map(p=>{
+       const k=u.id+'/'+p.producto_id;
+       return input(k,u.nombre+' · Retorno de '+p.nombre,j.recepcion?.retornos?.[k]);
+     })).join('')+'</div>';
+   return html+`<form id="jr-form${i}" onsubmit="return false">${campos}<label>Motivo o resolución<textarea name="nota" rows="2" maxlength="500" placeholder="Obligatorio ante diferencias, observación o reapertura"></textarea></label>
+    <div class="jr-actions">${aprobado?boton('reabrir','Reabrir revisión','warn'):boton('aprobar',j.estado==='observada'?'Resolver y aprobar':'Aprobar liquidación')+(j.estado==='pendiente'?boton('observar','Observar','warn'):'')}</div></form>`;
+ }
+ function render(){
+   const u=el('unidad').value,c=el('chofer').value,e=el('estado').value;
+   visibles=datos.filter(j=>(!c||(j.chofer_id||'sin')===c)&&(!e||j.estado===e)&&(!u||j.archivo.some(a=>a.id===u)))
+    .map(j=>({...j,unidades:j.archivo.filter(a=>!u||a.id===u),parcial:!!u&&j.archivo.length>1}));
+   titulo=[fecha(el('desde').value)+' al '+fecha(el('hasta').value),...['unidad','chofer','estado'].filter(k=>el(k).value).map(k=>el(k).selectedOptions[0].text)].join(' · ');
+   el('info').textContent=visibles.length?`${visibles.length} jornadas · ${titulo}`:'No hay jornadas con estos filtros.';
+   el('lista').innerHTML=visibles.length?`<div class="jr-print">${resumen(visibles)}</div>
+     <div class="jr-actions"><button onclick="JR.imprimir()">Imprimir consolidado / PDF</button><button class="sec" onclick="JR.imprimir(-1)">Imprimir con detalle</button></div>`+
+     visibles.map((j,i)=>`<details><summary><span class="${j.estado}">${estado[j.estado]}</span>${fecha(j.dia)} · ${esc(j.nombre)} · ${dinero(suma(j.unidades.flatMap(u=>u.ventas),'total'))}<br>${j.unidades.map(u=>esc(u.nombre)).join(', ')||'Sin movimientos de productos'}</summary>
+       <div class="jr-print">${detalle(j)}</div>${acciones(j,i)}</details>`).join(''):'';
+ }
+ async function revisar(i,accion){
+   if(operando)return;
+   const j=visibles[i],f=el('form'+i),nota=f.elements.nota.value.trim();
+   if(accion==='aprobar'&&!f.reportValidity())return;
+   if((accion!=='aprobar'||j.estado==='observada')&&!nota)return alert('Escribe el motivo o la resolución.');
+   const a={retornos:{}};
+   for(const campo of f.querySelectorAll('input'))(campo.name.includes('/')?a.retornos:a)[campo.name]=campo.valueAsNumber;
+   if(!confirm(`¿Confirmas que deseas ${accion} la liquidación de ${j.nombre} del ${fecha(j.dia)}?`))return;
+   operando=true;
+   try{
+     const {error}=await supabaseClient.rpc('rpc_revisar_jornada',{p_chofer:j.chofer_id,p_dia:j.dia,p_revision:j.revision,p_accion:accion,p_nota:nota,p_recepcion:accion==='aprobar'?a:null,p_archivo:j.archivo});
+     if(error)throw error;
+     await cargar();
+   }catch(err){alert(err.message||'No se guardó la revisión. Actualiza e inténtalo otra vez.')}
+   finally{operando=false}
+ }
+ function imprimir(i){
+   const win=window.open('','_blank');
+   if(!win)return alert('Permite ventanas emergentes para imprimir.');
+   const uno=i>=0,lista=uno?[visibles[i]]:visibles;
+   const contenido=(uno?'':resumen(lista))+(i===undefined?firma:lista.map(j=>`<section>${detalle(j)}${firma}</section>`).join(''));
+   win.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>Ventas ${esc(titulo)}</title>
+     <style>${document.getElementById('jr-css').textContent}
+     @page{size:letter landscape;margin:12mm} body{font:12px Arial;color:#173348}
+     section+section{break-before:page}h3,h4{break-after:avoid}tr{break-inside:avoid}
+     .jr-scroll{overflow:visible}.jr-print table{font-size:10px}.jr-print :is(th,td){white-space:normal;padding:4px;overflow-wrap:anywhere}
+     </style><body class="jr-print"><h2>AguaPanel · Ventas por camioneta</h2><p>${esc(titulo)}</p>${contenido}</body></html>`);
+   win.document.close();win.focus();win.print();
+ }
+ function archivo(){el('estado').value='aprobada';return cargar()}
+ function abrir(){return el('desde').value?cargar():periodo()}
+ return {abrir,periodo,personal,cargar,archivo,render,imprimir,revisar,agrupar,totales};
+})();
+function abrirLiquidacionSemanaModal(tabInicial = 'informes') {
     const modal = document.getElementById('liquidacionSemanaModal');
     if (!modal) return;
     if (!document.getElementById('liq-desde')?.value) {
@@ -4181,6 +4384,8 @@ function abrirLiquidacionSemanaModal(tabInicial = 'rezagadas') {
 function cambiarTabLiquidacion(tab, el) {
     document.querySelectorAll('#liq-tabs .prestamos-tab').forEach(b => b.classList.remove('active'));
     if (el) el.classList.add('active');
+    document.getElementById('liq-panel-informes').style.display = tab==='informes'?'block':'none';
+    if(tab==='informes') JR.abrir();
     const pRez = document.getElementById('liq-panel-rezagadas');
     const pSem = document.getElementById('liq-panel-semanal');
     const pCor = document.getElementById('liq-panel-cortes');
@@ -4406,7 +4611,7 @@ async function cargarDeclaracionesDiarias(desde,hasta) {
     cont.textContent = 'Consultando declaraciones diarias…';
     try {
         const {data,error} = await supabaseClient.from('liquidaciones_diarias')
-            .select('dia,nombre,resumen,efectivo,vacios,nota,creado')
+            .select('dia,nombre,resumen,efectivo,vacios,nota,creado,estado')
             .gte('dia',desde).lte('dia',hasta).order('creado',{ascending:false});
         if (turno !== consultaDiaria) return;
         if (error) throw error;
@@ -4418,7 +4623,7 @@ async function cargarDeclaracionesDiarias(desde,hasta) {
                 const envases = d.vacios-r.vacios;
                 const detalle = dif || envases ? 'Diferencia de '+fmtBs(dif/100)+' y '+(envases>0?'+':'')+envases+' vacíos' : 'Sin diferencias';
                 return '<details style="border-top:1px solid #cbd5e1;padding:9px 0"><summary style="cursor:pointer;font-weight:700">'+
-                    esc(d.nombre)+' · '+d.dia.split('-').reverse().join('/')+' · '+fmtBs(d.efectivo)+' · <span style="color:'+
+                    esc(d.nombre)+' · '+esc(d.estado)+' · '+d.dia.split('-').reverse().join('/')+' · '+fmtBs(d.efectivo)+' · <span style="color:'+
                     (dif||envases?'#92400e':'#047857')+'">'+detalle+'</span></summary>'+
                     'Efectivo esperado '+fmtBs(r.esperado)+' · Declarado '+fmtBs(d.efectivo)+
                     '<br>Vacíos registrados '+r.vacios+' · Declarados '+d.vacios+

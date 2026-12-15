@@ -47,7 +47,7 @@ assert.equal(el('j-form').hidden,true);
 assert.match(el('j-resumen').innerHTML,/&lt;prueba/);
 assert.match(el('j-titulo').textContent,/liquidada/);
 
-const fila = {nombre:'Ana',dia:r.dia,resumen:r,efectivo:100,vacios:6,nota:'<nota>'};
+const fila = {estado:'pendiente',nombre:'Ana',dia:r.dia,resumen:r,efectivo:100,vacios:6,nota:'<nota>'};
 ctx.supabaseClient.from = () => ({
     select(){return this},gte(){return this},lte(){return this},order(){return {data:[fila]}}
 });
@@ -56,3 +56,10 @@ await ctx.cargarDeclaracionesDiarias(r.dia,r.dia);
 assert.match(el('liq-diarias').innerHTML,/Ana/);
 assert.match(el('liq-diarias').innerHTML,/Diferencia de -10/);
 assert.match(el('liq-diarias').innerHTML,/&lt;nota/);
+
+const jr = vm.runInContext(panel.slice(panel.indexOf('const JR='),panel.indexOf('function abrirLiquidacionSemanaModal'))+';JR',ctx);
+const venta = {total:100,metodo_pago:'Efectivo',comision:10};
+const agrupado = jr.agrupar([{unidades:[{id:'a',nombre:'Uno',ventas:[venta]}]},
+    {unidades:[{id:'a',nombre:'Uno',ventas:[{...venta,metodo_pago:'QR'}]},{id:'b',nombre:'Dos',ventas:[]}]}]);
+assert.equal(agrupado.length,2);
+assert.deepEqual([...jr.totales(agrupado[0].ventas)],[2,'100','100','0','0','0','200','20']);

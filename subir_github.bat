@@ -238,7 +238,7 @@ rmdir /s /q "!APP_TMP!" >nul 2>&1
 :push_ok
 echo.
 echo ============================================
-echo   Supabase requiere ejecutar liquidacion_diaria_chofer.sql una vez.
+echo   Ejecuta la version actual de liquidacion_diaria_chofer.sql en Supabase.
 echo   Este BAT solo publica los archivos.
 echo   LISTO: Cambios subidos a GitHub
 echo   - origin: !ORIGIN_URL! (!BRANCH!)
@@ -264,6 +264,7 @@ for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_dia
     )
 )
 findstr /L /C:"rpc_jornada_chofer" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
+findstr /L /C:"rpc_revisar_jornada" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
 where node >nul 2>&1
 if errorlevel 1 (
     echo [AVISO] Sin Node.js se omiten las pruebas de jornada.

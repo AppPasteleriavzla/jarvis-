@@ -4133,6 +4133,12 @@ function pintarJornada(data) {
     jornadaEl('titulo').textContent = data.creado ? 'Jornada liquidada' : 'Liquidar mi jornada';
     jornadaEl('estado').textContent = r.dia.split('-').reverse().join('/') + ' · ' +
         (data.creado ? 'Declaración enviada a administración.' : 'Revisa los movimientos registrados en el sistema.');
+    if (data.creado && data.estado) {
+        const revision = data.historial?.at(-1);
+        const etiqueta = {pendiente:'En revisión',observada:'Observada por administración',aprobada:'Aprobada'}[data.estado];
+        jornadaEl('estado').textContent = r.dia.split('-').reverse().join('/')+' · '+etiqueta+
+            (revision?.nota?' · '+revision.nota:'')+(data.estado==='observada'?' · Contacta a administración para resolverla.':'');
+    }
     const filas = [
         ['Ventas ('+r.entregas+')',fmtBs(r.ventas)],['QR',fmtBs(r.qr)],['Transferencia',fmtBs(r.transferencia)],
         ['Crédito',fmtBs(r.credito)],['Ventas en efectivo',fmtBs(r.efectivo)],['+ Abonos en efectivo',fmtBs(r.abonos)],
