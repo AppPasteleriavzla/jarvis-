@@ -33,6 +33,7 @@ if "!VALIDAR!"=="1" (
     exit /b 0
 )
 echo [AVISO] Antes de publicar aplica liquidacion_diaria_chofer.sql en Supabase.
+echo [AVISO] Verifica solicitudes, botellones y caja chica antes de activar recargas.
 echo [AVISO] Configura el precio de fabrica de cada producto para las nuevas ventas.
 where git >nul 2>&1
 if errorlevel 1 (
@@ -133,7 +134,7 @@ if "!MSG!"=="" (
 
 echo.
 echo [1/5] Agregando archivos...
-git add -A
+git add -A -- . ":(exclude)docs/AguaPanel-Prueba-Propietario.pdf"
 if errorlevel 1 (
     echo [ERROR] Fallo git add.
     if "!NO_PAUSE!"=="0" pause
@@ -284,11 +285,13 @@ for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_dia
 )
 findstr /L /C:"rpc_jornada_chofer" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
 findstr /L /C:"rpc_revisar_jornada" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
-for %%R in (aq_margen_fabrica aq_plazo_prestamo aq_comision_revisada aq_aportes_cierre rpc_notas_jornada aq_aplicar_abono) do (
+for %%R in (aq_margen_fabrica aq_plazo_prestamo aq_comision_revisada aq_aportes_cierre rpc_notas_jornada aq_aplicar_abono rpc_solicitar_recarga rpc_despachar_recarga rpc_retorno_pendiente aq_proteger_caja aq_plazo_cliente) do (
     findstr /L /C:"public.%%R" "liquidacion_diaria_chofer.sql" >nul || exit /b 1
 )
 findstr /L /C:"j-competencia" "Chofer (8).html" >nul || exit /b 1
 findstr /L /C:"vistaComision" "index.html" >nul || exit /b 1
+findstr /L /C:"promoSeis" "Chofer (8).html" >nul || exit /b 1
+findstr /L /C:"rpc_despachar_recarga" "index.html" >nul || exit /b 1
 where node >nul 2>&1
 if errorlevel 1 (
     echo [AVISO] Sin Node.js se omiten las pruebas de jornada.

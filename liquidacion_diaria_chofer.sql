@@ -133,6 +133,20 @@ alter table public.aq_recuperaciones enable row level security;
 alter table public.aq_aportes_cierre enable row level security;
 revoke all on public.aq_notas_credito,public.aq_recuperaciones,public.aq_aportes_cierre from public,anon,authenticated;
 
+alter table public.clientes add column if not exists cobro_mensual boolean not null default false;
+alter table public.aq_notas_credito add column if not exists mensual boolean not null default false;
+create or replace function public.aq_plazo_cliente() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if (case when tg_op='INSERT' then new.cobro_mensual else new.cobro_mensual is distinct from old.cobro_mensual end)
+ and (public.fn_aquapanel_usuario_activo() and not public.fn_aquapanel_es_chofer() and
+ (public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('clientes.editar'))) is not true
+ then raise exception 'Sin permiso para cambiar el plazo'; end if;
+ return new;
+end $$;
+drop trigger if exists aq_plazo_cliente on public.clientes;
+create trigger aq_plazo_cliente before insert or update of cobro_mensual on public.clientes for each row execute function public.aq_plazo_cliente();
+
 create or replace function public.aq_nota_venta() returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare vendedor uuid;
@@ -149,7 +163,8 @@ begin
    select chofer_id into vendedor from public.flota where id=new.flota_id;
    if vendedor is null then return new; end if;
    if new.cliente_id is null then raise exception 'Selecciona un cliente para vender a crédito.'; end if;
-   insert into public.aq_notas_credito values(new.id,new.cliente_id,vendedor,new.flota_id,new.cliente,new.created_at,new.total,new.total);
+   insert into public.aq_notas_credito values(new.id,new.cliente_id,vendedor,new.flota_id,new.cliente,new.created_at,new.total,new.total,
+     coalesce((select cobro_mensual from public.clientes where id=new.cliente_id),false));
  end if;
  return new;
 end $$;
@@ -192,7 +207,9 @@ begin
    or public.fn_aquapanel_tiene_permiso('flota.cerrar_ruta')) and public.fn_aquapanel_es_chofer() is not true;
  return (select coalesce(jsonb_agg(jsonb_build_object('venta',n.venta,'cliente_id',n.cliente_id,
    'cliente',n.cliente,'chofer',ch.nombre,'chofer_id',n.chofer_id,'flota_id',n.flota_id,
-   'vence',(n.fecha at time zone 'America/La_Paz')::date+1,'pendiente',n.pendiente,'importe',n.importe)
+   'mensual',n.mensual,'fecha',(n.fecha at time zone 'America/La_Paz')::date,
+   'vence',case when n.mensual then (date_trunc('month',n.fecha at time zone 'America/La_Paz')+interval '1 month')::date-1
+    else (n.fecha at time zone 'America/La_Paz')::date+1 end,'pendiente',n.pendiente,'importe',n.importe)
    order by n.fecha,n.venta),'[]') from public.aq_notas_credito n join public.choferes ch on ch.id=n.chofer_id
    where n.pendiente>0 and (administrador or (public.fn_aquapanel_es_chofer() and n.chofer_id=public.fn_aquapanel_chofer_actual())));
 end $$;
@@ -200,6 +217,149 @@ revoke all on function public.rpc_notas_jornada() from public,anon;
 grant execute on function public.rpc_notas_jornada() to authenticated;
 
 -- Sin argumentos devuelve la vista previa. La confirmación exige los mismos totales.
+-- Recargas. La recepción y el despacho se confirman en la misma transacción.
+create table if not exists public.aq_retornos (
+ solicitud uuid primary key, chofer uuid not null, flota uuid not null,
+ declarados int not null check(declarados between 0 and 99999),
+ canastos int not null check(canastos between 0 and 99999),
+ competencia int not null check(competencia between 0 and declarados),
+ previos int not null check(previos between 0 and 99999),
+ recibidos int check(recibidos between 0 and 99999),
+ rechazados int check(rechazados between 0 and recibidos),
+ canastos_recibidos int check(canastos_recibidos between 0 and 99999),
+ competencia_recibida int check(competencia_recibida between 0 and recibidos),
+ previos_recibidos int check(previos_recibidos between 0 and 99999),
+ fecha date, operador text, detalle text
+);
+alter table public.aq_retornos add column if not exists recibido_en timestamptz;
+create index if not exists aq_retornos_flota on public.aq_retornos(flota,recibido_en);
+create or replace function public.rpc_retornos_ruta(p_flota uuid,p_desde timestamptz) returns bigint
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+begin
+ if (public.fn_aquapanel_usuario_activo() and not public.fn_aquapanel_es_chofer() and
+ (public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('flota.cerrar_ruta'))) is not true
+ then raise exception 'Sin permiso para cerrar la ruta'; end if;
+ return (select coalesce(sum(recibidos),0) from public.aq_retornos
+ where flota=p_flota and recibido_en>coalesce(p_desde,'-infinity'::timestamptz));
+end $$;
+revoke all on function public.rpc_retornos_ruta(uuid,timestamptz) from public,anon;
+grant execute on function public.rpc_retornos_ruta(uuid,timestamptz) to authenticated;
+
+create index if not exists aq_retornos_dia on public.aq_retornos(chofer,fecha);
+alter table public.aq_retornos enable row level security;
+revoke all on public.aq_retornos from public,anon,authenticated;
+
+create or replace function public.aq_proteger_caja() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if public.fn_aquapanel_es_chofer() then raise exception 'Solo administración gestiona la caja chica.'; end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end $$;
+
+create or replace function public.aq_control_solicitud() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if tg_op='INSERT' then
+   perform set_config('agua.solicitud',new.id::text,true);
+ elsif new.estado='Despachada' and old.estado is distinct from new.estado and
+   exists(select from public.aq_retornos where solicitud=new.id and fecha is null) then
+   raise exception 'Confirma los retornos antes de despachar.';
+ end if;
+ return new;
+end $$;
+do $$
+begin
+ if to_regclass('public.solicitudes_producto') is not null then
+   drop trigger if exists aq_control_solicitud on public.solicitudes_producto;
+   create trigger aq_control_solicitud after insert or update of estado on public.solicitudes_producto
+   for each row execute function public.aq_control_solicitud();
+ end if;
+ if to_regclass('public.caja_chica_movimientos') is not null then
+   drop trigger if exists aq_proteger_caja on public.caja_chica_movimientos;
+   create trigger aq_proteger_caja before insert or update or delete on public.caja_chica_movimientos
+   for each row execute function public.aq_proteger_caja();
+ end if;
+end $$;
+
+create or replace function public.rpc_solicitar_recarga(p_flota_id uuid,p_chofer_id uuid,p_solicitado_por text,
+ p_notas text,p_prioridad text,p_items jsonb,p_retorno jsonb) returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+ v int:=(p_retorno->>'v')::int; k int:=(p_retorno->>'k')::int;
+ c int:=(p_retorno->>'c')::int; d int:=(p_retorno->>'d')::int;
+ resultado jsonb; sid uuid;
+begin
+ if (public.fn_aquapanel_usuario_activo() and public.fn_aquapanel_es_chofer()
+   and public.fn_aquapanel_chofer_actual()=p_chofer_id) is not true
+   or not exists(select from public.flota where id=p_flota_id and chofer_id=p_chofer_id)
+   then raise exception 'Camioneta no asignada'; end if;
+ perform set_config('agua.solicitud','',true);
+ resultado:=to_jsonb(public.rpc_crear_solicitud_producto(p_flota_id=>p_flota_id,p_chofer_id=>p_chofer_id,
+ p_solicitado_por=>p_solicitado_por,p_notas=>concat(format('Entrega %s vacíos · %s competencia · %s canastillos · %s rechazos previos',v,c,k,d),
+ case when p_notas is not null then ' — '||p_notas end),p_prioridad=>p_prioridad,p_items=>p_items));
+ sid:=nullif(current_setting('agua.solicitud',true),'')::uuid;
+ if not exists(select from public.solicitudes_producto where id=sid and chofer_id=p_chofer_id and flota_id=p_flota_id)
+ then raise exception 'No se pudo vincular la solicitud'; end if;
+ insert into public.aq_retornos(solicitud,chofer,flota,declarados,canastos,competencia,previos)
+ values(sid,p_chofer_id,p_flota_id,v,k,c,d);
+ return resultado;
+end $$;
+
+create or replace function public.rpc_despachar_recarga(p_id uuid,p_recepcion jsonb) returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare
+ x public.aq_retornos; hoy date:=(now() at time zone 'America/La_Paz')::date;
+ v int:=(p_recepcion->>'v')::int; k int:=(p_recepcion->>'k')::int;
+ c int:=(p_recepcion->>'c')::int; d int:=(p_recepcion->>'d')::int;
+ z int:=(p_recepcion->>'z')::int; resultado jsonb; nota text; motivo text;
+begin
+ if (public.fn_aquapanel_usuario_activo() and not public.fn_aquapanel_es_chofer() and
+ (public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('solicitudes.resolver'))) is not true
+ then raise exception 'Sin permiso para despachar'; end if;
+ select * into x from public.aq_retornos where solicitud=p_id for update;
+ if not found or x.fecha is not null then raise exception 'Solicitud sin retorno pendiente'; end if;
+ perform pg_advisory_xact_lock(hashtext(x.chofer::text), hoy-date '2000-01-01');
+ if exists(select from public.liquidaciones_diarias where dia=hoy and chofer_id=x.chofer)
+ or not exists(select from public.flota where id=x.flota and chofer_id=x.chofer)
+ or not exists(select from public.solicitudes_producto where id=p_id and estado='Aprobada' and chofer_id=x.chofer and flota_id=x.flota for update)
+ then raise exception 'Jornada cerrada, asignación modificada o solicitud no aprobada'; end if;
+ if num_nulls(v,k,c,d,z)>0 or z>v or c>v or least(v,k,c,d,z)<0 or greatest(v,k,d)>99999
+ then raise exception 'Revisa el conteo recibido'; end if;
+ motivo:=nullif(trim(p_recepcion->>'motivo'),'');
+ if (z>0 or (v,k,c,d)<>(x.declarados,x.canastos,x.competencia,x.previos)) and motivo is null
+ then raise exception 'Explica el rechazo o la diferencia'; end if;
+ nota:=format('Fábrica recibió %s aptos y %s rechazados · %s competencia · %s canastillos · %s rechazos previos',v-z,z,c,k,d)
+ ||coalesce(' — '||left(motivo,120),'');
+ update public.aq_retornos set fecha=hoy,recibido_en=now(),operador=public.fn_aquapanel_operador_actual(),detalle=nota,
+ recibidos=v,canastos_recibidos=k,competencia_recibida=c,previos_recibidos=d,rechazados=z where solicitud=p_id;
+ -- Rechazo solo clasifica. La salida del saldo físico incluye todos los recibidos.
+ if v+d>0 and (public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('botellones.registrar')) is not true
+ then raise exception 'Falta permiso para registrar botellones'; end if;
+ if d>0 then perform public.rpc_registrar_movimiento_botellones(x.chofer,x.flota,'Devolucion rechazado','Devolucion rechazo',d,hoy,nota); end if;
+ if v>0 then perform public.rpc_registrar_movimiento_botellones(x.chofer,x.flota,'Devolucion','Salida',v,hoy,nota); end if;
+ if z>0 then perform public.rpc_registrar_movimiento_botellones(x.chofer,x.flota,'Rechazado','Rechazo',z,hoy,nota); end if;
+ resultado:=to_jsonb(public.rpc_resolver_solicitud_producto(p_solicitud_id=>p_id,p_estado=>'Despachada',
+ p_respuesta=>nota,p_usuario=>public.fn_aquapanel_operador_actual(),p_items=>null));
+ if not exists(select from public.solicitudes_producto where id=p_id and estado='Despachada')
+ then raise exception 'Despacho incompleto'; end if;
+ return resultado;
+end $$;
+revoke all on function public.rpc_solicitar_recarga(uuid,uuid,text,text,text,jsonb,jsonb), public.rpc_despachar_recarga(uuid,jsonb) from public,anon;
+grant execute on function public.rpc_solicitar_recarga(uuid,uuid,text,text,text,jsonb,jsonb), public.rpc_despachar_recarga(uuid,jsonb) to authenticated;
+
+create or replace function public.rpc_retorno_pendiente(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+begin
+ if (public.fn_aquapanel_usuario_activo() and not public.fn_aquapanel_es_chofer() and
+ (public.fn_aquapanel_es_propietario() or public.fn_aquapanel_tiene_permiso('solicitudes.resolver'))) is not true
+ then raise exception 'Sin permiso para despachar'; end if;
+ return (select jsonb_build_object('v',declarados,'k',canastos,'c',competencia,'d',previos)
+ from public.aq_retornos where solicitud=p_id and fecha is null);
+end $$;
+revoke all on function public.rpc_retorno_pendiente(uuid) from public,anon;
+grant execute on function public.rpc_retorno_pendiente(uuid) to authenticated;
+
 create or replace function public.rpc_jornada_chofer(
   p_resumen jsonb default null, p_efectivo numeric default null,
   p_vacios integer default null, p_nota text default null
@@ -245,6 +405,11 @@ begin
     'abonos',abonos,'gastos',egresos,'esperado',round((efectivo+abonos-egresos)::numeric,2))
     into r from ventas cross join cobros cross join gastos;
 
+  select r||jsonb_build_object('retornos',coalesce(sum(recibidos),0),
+   'rechazos_recarga',coalesce(sum(rechazados),0),'canastillos',coalesce(sum(canastos_recibidos),0),
+   'competencia_recarga',coalesce(sum(competencia_recibida),0),'vacios_ventas',r->'vacios',
+   'vacios',greatest(0,(r->>'vacios')::bigint-coalesce(sum(recibidos),0)))
+   into r from public.aq_retornos where chofer=c and fecha=d;
   -- La venta fija el vendedor. El cobro cuenta una vez en su siguiente cierre.
   r:=r||jsonb_build_object(
     'credito_retenido',(select coalesce(sum(importe),0) from public.aq_notas_credito where chofer_id=c and fecha>=inicio and fecha<fin),
@@ -487,6 +652,12 @@ begin
          then raise exception 'Verifica el aporte de Bs 50 en caja chica. No se guardó la aprobación.'; end if;
      end if;
      calculo:=p_recepcion->'calculo';
+     if coalesce((j.resumen->>'competencia_recarga')::int,0)>0 then
+       calculo:=calculo||jsonb_build_object(
+        'competencia',(calculo->>'competencia')::int+(j.resumen->>'competencia_recarga')::int,
+        'etiquetas',(calculo->>'etiquetas')::int+(j.resumen->>'competencia_recarga')::int,
+        'neta',(calculo->>'neta')::numeric-(j.resumen->>'competencia_recarga')::int);
+     end if;
      calculo:=calculo||jsonb_build_object('credito_retenido',retenido,'recuperado',recuperado,
        'disponible',(calculo->>'bruta')::numeric-retenido+recuperado,'mantenimiento',aporte,
        'neta',(calculo->>'neta')::numeric-retenido+recuperado-aporte);

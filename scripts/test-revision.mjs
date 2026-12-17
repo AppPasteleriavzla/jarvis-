@@ -8,6 +8,7 @@ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const c=id(1),u=id(2),p=id(3),v=id(4);
 await db.exec(`
 create role authenticated;create role anon;
+create table clientes(id uuid primary key);
 create table prestamos(id int,fecha_prestamo date,fecha_compromiso date,tipo_prestamo text,estado_aprobacion text);
 create table choferes(id uuid primary key,nombre text);
 create table flota(id uuid primary key,nombre text,chofer_id uuid);
@@ -146,5 +147,72 @@ assert.match(get('prev0').textContent,/Bs -52.38/);
 get('form0').elements.cobrables.value=2;
 jr.anticipar(0);
 assert.match(get('prev0').textContent,/Revisa el conteo/);
+{
+window.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+window.HTMLDialogElement.prototype.close=function(){this.onclose()};
+const dialogo=window.eval(html.slice(html.indexOf('function confirmarRetorno('),html.indexOf('async function resolverSolicitudProducto('))+';confirmarRetorno');
+const prueba=dialogo({v:30,c:2,k:3,d:0},'Recarga de prueba');
+const form=window.document.querySelector('dialog[open] form');
+form.elements.z.value='1';form.oninput();
+assert.match(form.textContent,/29 aptos y 1 rechazados/);
+assert.ok(form.elements.motivo.required);
+form.elements.motivo.value='Roto';form.requestSubmit();
+assert.equal((await prueba).z,1);
+}
 console.log('DOM OK');
+// Doble de los módulos operativos externos. Probar la migración y las transacciones sin datos reales.
+await db.exec(`
+create table solicitudes_producto(id uuid primary key,chofer_id uuid,flota_id uuid,estado text);
+create table caja_chica_movimientos(monto numeric);
+create table botellones_movimientos(id uuid default gen_random_uuid(),chofer_id uuid,flota_id uuid,tipo text,direccion text,cantidad int,fecha date,motivo text,origen text,registrado_por text,anulado boolean default false);
+create function fn_aquapanel_seguridad_activa() returns boolean language sql as 'select true';
+create function fn_aquapanel_validar_operacion_admin(text) returns void language plpgsql as $$begin if not fn_aquapanel_tiene_permiso($1) then raise exception 'Sin permiso';end if;end $$;
+create function rpc_crear_solicitud_producto(p_flota_id uuid,p_chofer_id uuid,p_solicitado_por text,
+ p_notas text,p_prioridad text,p_items jsonb) returns jsonb language plpgsql as $$
+begin insert into solicitudes_producto values('${id(52)}',p_chofer_id,p_flota_id,'Aprobada');return '{}'::jsonb; end $$;
+create function rpc_resolver_solicitud_producto(p_solicitud_id uuid,p_estado text,p_respuesta text,p_usuario text,p_items jsonb)
+returns jsonb language plpgsql as $$begin update solicitudes_producto set estado=p_estado where id=p_solicitud_id;return '{}'::jsonb;end $$;
+`);
+const bot=fs.readFileSync('botellones_chofer.sql','utf8');
+await db.exec(bot.slice(bot.indexOf('CREATE OR REPLACE FUNCTION public.rpc_registrar_movimiento_botellones('),bot.indexOf('REVOKE ALL ON FUNCTION public.rpc_registrar_movimiento_botellones(')));
+await db.exec(sql);
+await db.exec(`set app.rol='owner';
+ insert into clientes values('${id(54)}',true);
+ insert into choferes values('${id(50)}','Prueba');
+ insert into flota values('${id(51)}','Flota prueba','${id(50)}');
+ create or replace function fn_aquapanel_chofer_actual() returns uuid language sql as $$select '${id(50)}'::uuid$$;
+ set app.rol='chofer';
+ insert into entregas values('${id(53)}','${id(51)}','Empresa',60,'Crédito','Entregado',30,0,now(),'${id(54)}');
+ update productos set precio_fabrica=6 where id='${p}';
+ insert into entregas_detalles values('${id(53)}','${p}',6,10,1);
+`);
+assert.equal(Number((await db.query("select cantidad*comision_unitaria as margen from entregas_detalles where entrega_id='"+id(53)+"'")).rows[0].margen),24);
+const mensual=(await rpc('rpc_notas_jornada')).find(n=>n.cliente_id===id(54));
+assert.equal(mensual.mensual,true);
+const finMes=new Date(mensual.fecha.slice(0,7)+'-01T00:00:00Z');
+finMes.setUTCMonth(finMes.getUTCMonth()+1,0);
+assert.equal(mensual.vence,finMes.toISOString().slice(0,10));
+await assert.rejects(db.exec('insert into caja_chica_movimientos values(25)'),/administración/);
+const declarados={v:30,k:3,c:2,d:0};
+await rpc('rpc_solicitar_recarga',[id(51),id(50),'Prueba',null,'Normal','[]',JSON.stringify(declarados)]);
+const recibir=datos=>rpc('rpc_despachar_recarga',[id(52),JSON.stringify({...declarados,z:1,motivo:'Dañado',...datos})]);
+await assert.rejects(recibir({}),/permiso/);
+await db.exec("set app.rol='admin';insert into caja_chica_movimientos values(25)");
+assert.deepEqual(await rpc('rpc_retorno_pendiente',[id(52)]),declarados);
+await assert.rejects(db.exec("update solicitudes_producto set estado='Despachada'"),/retornos/);
+await assert.rejects(recibir({z:31}),/conteo/);
+await assert.rejects(recibir({motivo:''}),/Explica/);
+await assert.rejects(recibir({}),/solo tiene/);
+await db.exec(`insert into botellones_movimientos(chofer_id,flota_id,tipo,direccion,cantidad) values('${id(50)}','${id(51)}','Venta','Entrada',30)`);
+await recibir({});
+assert.equal(Number(await rpc('rpc_retornos_ruta',[id(51),null])),30);
+await assert.rejects(recibir({}),/pendiente/);
+assert.deepEqual((await db.query('select recibidos-rechazados aptos,rechazados from aq_retornos')).rows,[{aptos:29,rechazados:1}]);
+assert.deepEqual((await db.query("select tipo,cantidad from botellones_movimientos where tipo<>'Venta' order by tipo")).rows,[{tipo:'Devolucion',cantidad:30},{tipo:'Rechazado',cantidad:1}]);
+await db.exec("set app.rol='chofer'");
+const saldo=(await rpc('rpc_jornada_chofer')).resumen;
+assert.equal(saldo.vacios,0);
+assert.equal(saldo.competencia_recarga,2);
+assert.equal(saldo.canastillos,3);
+console.log('Recargas, caja chica, crédito mensual y margen 5 + 1 OK');
 await db.close();

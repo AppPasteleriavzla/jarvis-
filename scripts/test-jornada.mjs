@@ -83,3 +83,19 @@ assert.equal(dia(300,0,50).neta,300);
 assert.equal(dia(400,50,20).neta,320);
 assert.equal(dia(30,0,0).neta,-20);
 assert.match(sql,/public\.aq_comision_revisada/);
+
+const pruebaPromo=vm.createContext({
+    productosGlobal:[{id:'p',precio_fabrica:6,precio_venta:12}],
+    preciosVenta:{},carritoVenta:{p:6},getTipoClienteActual:()=>'Minorista',
+    precioBloqueadoParaCliente:()=>false,renderCatalogoProductos:()=>{}
+});
+vm.runInContext(html.slice(html.indexOf('function getPrecioBaseProducto'),html.indexOf('function esPrecioMayoristaProducto'))+
+    html.slice(html.indexOf('const promosSeis'),html.indexOf('function cambiarCantidad('))+
+    html.slice(html.indexOf('function setPrecioVenta('),html.indexOf('function resetPrecioVenta('))+
+    html.slice(html.indexOf('function calcularComisionesChofer('),html.indexOf('async function fetchHistorialVentasChofer(')),pruebaPromo);
+pruebaPromo.promoSeis('p');
+assert.equal(pruebaPromo.getPrecioProducto(pruebaPromo.productosGlobal[0],6),10);
+assert.equal(pruebaPromo.calcularComisionesChofer([{entregas_detalles:[{cantidad:6,precio_fabrica:6,precio_unitario:10,comision_unitaria:1}]}]).total,24);
+pruebaPromo.quitarPromo('p');
+assert.equal(pruebaPromo.getPrecioProducto(pruebaPromo.productosGlobal[0],5),12);
+console.log('Promoción y reporte del chofer OK');

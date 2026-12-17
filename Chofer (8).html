@@ -1275,16 +1275,14 @@
             <h3 style="color: var(--primary-dark); font-size: 1.1rem; margin: 0;"><i class="fa-solid fa-receipt"></i> Registrar gasto</h3>
             <button class="modal-close" onclick="cerrarModalGasto()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 13px;">Gasolina, mantenimiento, peaje o cualquier gasto de la ruta.</p>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 13px;">La gasolina se paga de la venta del día. El mantenimiento lo registra administración en la caja chica de la camioneta.</p>
 
         <label style="display:block;font-size:.68rem;font-weight:800;color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;">Categoría</label>
         <div class="gasto-categorias" id="gasto-categorias">
             <button type="button" class="gasto-cat-btn active" data-cat="Gasolina" onclick="seleccionarCategoriaGasto('Gasolina')">
                 <i class="fa-solid fa-gas-pump"></i><span>Gasolina</span>
             </button>
-            <button type="button" class="gasto-cat-btn" data-cat="Mantenimiento" onclick="seleccionarCategoriaGasto('Mantenimiento')">
-                <i class="fa-solid fa-screwdriver-wrench"></i><span>Mantenimiento</span>
-            </button>
+
             <button type="button" class="gasto-cat-btn" data-cat="Peaje" onclick="seleccionarCategoriaGasto('Peaje')">
                 <i class="fa-solid fa-road"></i><span>Peaje</span>
             </button>
@@ -1302,7 +1300,7 @@
         </div>
         <div class="input-group">
             <label>Detalle (opcional)</label>
-            <input type="text" id="gasto-descripcion" maxlength="140" placeholder="Ej: cambio de aceite, gasolina, peaje..." oninput="actualizarPreviewGasto()">
+            <input type="text" id="gasto-descripcion" maxlength="140" placeholder="Ej. gasolina, peaje..." oninput="actualizarPreviewGasto()">
         </div>
         <div class="input-group">
             <label>Método de pago</label>
@@ -1593,7 +1591,7 @@
             <div id="j-resumen"></div>
             <form id="j-form" hidden oninput="compararJornada()" onsubmit="enviarJornada(event)">
                 <label>Efectivo contado (Bs)<input required type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal" id="j-efectivo"></label>
-                <label>Total de vacíos, incluidos los de competencia<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
+                <label>Vacíos que entregas ahora, sin repetir las recargas<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
                 <label>De ese total, ¿cuántos son de la competencia?<input id="j-competencia" type="number" min="0" step="1" value="0" required inputmode="numeric"></label>
                 <p id="j-etiquetas"></p>
                 <div id="j-diferencia" aria-live="polite"></div>
@@ -1728,8 +1726,7 @@
             <div class="cc-mini"><span>Aportes hoy</span><strong id="cc-chofer-aportes-hoy">+ Bs. 0.00</strong></div>
             <div class="cc-mini"><span>Egresos hoy</span><strong id="cc-chofer-egresos-hoy">− Bs. 0.00</strong></div>
             <div class="cc-actions">
-                <button type="button" class="prestamo-btn primary" onclick="registrarAporteDiarioChofer()"><i class="fa-solid fa-bolt"></i> Aporte Bs. 50</button>
-                <button type="button" class="prestamo-btn ghost" onclick="abrirModalCajaChicaChofer()"><i class="fa-solid fa-screwdriver-wrench"></i> Usar fondo</button>
+                <small>Solo consulta · Administración registra el mantenimiento. El aporte de Bs 50 se aplica al aprobar la jornada con entregas.</small>
             </div>
             <div id="lista-caja-chica-chofer" class="cc-mov-list">
                 <div class="prestamo-help">Cargando caja chica...</div>
@@ -1981,7 +1978,13 @@
                     </select>
                 </div>
                 <div class="input-group">
-                    <label>Notas para administración</label>
+                    <fieldset style="padding:12px;border:1px solid var(--border);border-radius:12px;margin-bottom:12px">
+<legend>Devolución en esta recarga</legend>
+<p class="prestamo-help">Anota solo lo que dejas ahora en fábrica. En la primera carga deja los campos en cero.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
+<label>Vacíos totales<input id="sp-v" type="number" required min="0" max="99999" value="0" inputmode="numeric" style="display:block;width:100%;padding:9px"></label><label>De ellos, competencia<input id="sp-c" type="number" required min="0" max="99999" value="0" inputmode="numeric" style="display:block;width:100%;padding:9px"></label><label>Canastillos vacíos<input id="sp-k" type="number" required min="0" max="99999" value="0" inputmode="numeric" style="display:block;width:100%;padding:9px"></label><label>Rechazados previos que devuelves aparte<input id="sp-d" type="number" required min="0" max="99999" value="0" inputmode="numeric" style="display:block;width:100%;padding:9px"></label>
+</div></fieldset>
+<label>Notas para administración</label>
                     <textarea id="sp-notas" rows="2" placeholder="Ej. necesito recarga para la tarde" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:0.9rem;"></textarea>
                 </div>
             </div>
@@ -1992,50 +1995,7 @@
 </div>
 
 <!-- ===== MODAL CAJA CHICA ===== -->
-<div id="cajaChicaChoferModal" class="modal-overlay">
-    <div class="modal-container prestamo-modal-container">
-        <div class="modal-header">
-            <h3 style="color: var(--primary-dark); font-size: 1.05rem; margin: 0;"><i class="fa-solid fa-coins"></i> Usar fondo de caja chica</h3>
-            <button type="button" class="modal-close" onclick="cerrarModalCajaChicaChofer()"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <form id="form-caja-chica-chofer" onsubmit="guardarCajaChicaChofer(event)">
-            <div class="prestamo-form-section">
-                <div class="form-title"><i class="fa-solid fa-screwdriver-wrench"></i> Detalle del egreso</div>
-                <div class="prestamo-form-grid">
-                    <div class="input-group"><label>Monto (Bs.) *</label><input type="number" id="cc-ch-monto" min="0.01" step="0.01" required inputmode="decimal" placeholder="0.00"></div>
-                    <div class="input-group"><label>Fecha</label><input type="date" id="cc-ch-fecha"></div>
-                </div>
-                <div class="input-group">
-                    <label>Categoría *</label>
-                    <select id="cc-ch-categoria">
-                        <option value="Cambio de aceite">Cambio de aceite</option>
-                        <option value="Repuestos">Repuestos</option>
-                        <option value="Mantenimiento preventivo">Mantenimiento preventivo</option>
-                        <option value="Mantenimiento correctivo">Mantenimiento correctivo</option>
-                        <option value="Bateria">Batería</option>
-                        <option value="Llantas">Llantas</option>
-                        <option value="Accesorios">Accesorios</option>
-                        <option value="Otros">Otros</option>
-                    </select>
-                </div>
-                <div class="input-group">
-                    <label>Método de pago</label>
-                    <select id="cc-ch-metodo">
-                        <option value="Efectivo">Efectivo</option>
-                        <option value="QR">QR</option>
-                        <option value="Transferencia">Transferencia</option>
-                    </select>
-                </div>
-                <div class="input-group">
-                    <label>Descripción</label>
-                    <input type="text" id="cc-ch-descripcion" maxlength="180" placeholder="Ej. cambio de aceite y filtro">
-                </div>
-            </div>
-            <button type="submit" class="btn-primary" id="btn-cc-ch-guardar"><i class="fa-solid fa-floppy-disk"></i> Guardar egreso</button>
-            <div class="prestamo-help"><i class="fa-solid fa-circle-info"></i> El egreso se descuenta del saldo de caja chica de tu camioneta.</div>
-        </form>
-    </div>
-</div>
+
 
 <!-- ===== MODAL ELEGANTE DE CONFIRMACIÓN / ADVERTENCIA ===== -->
 <div id="modal-ui-dialog" class="modal-overlay" onclick="if (event.target === this) resolverUiDialogo(false)">
@@ -2812,7 +2772,20 @@ function renderCatalogoProductos() {
     renderCarritoResumen();
 }
 
+const promosSeis=new Set();
+function promoSeis(id){
+    const p=productosGlobal.find(x=>String(x.id)===String(id)),n=carritoVenta[id];
+    if(!p||!n||n%6||precioBloqueadoParaCliente()||p.precio_fabrica==null)return;
+    const centavos=Math.round(getPrecioBaseProducto(p,n)*100)*5;
+    if(centavos%6)return toast('Este precio no admite 5 + 1 exacto en centavos. Revisa el precio.','warning');
+    setPrecioVenta(id,centavos/600);
+    promosSeis.add(String(id));
+}
+function quitarPromo(id){
+    if(promosSeis.delete(String(id)))delete preciosVenta[id];
+}
 function cambiarCantidad(productoId, delta) {
+    quitarPromo(productoId);
     if (document.getElementById('venta-estado').value !== 'Entregado') return;
     const p = productosGlobal.find(x => String(x.id) === String(productoId));
     if (!p) return;
@@ -2826,6 +2799,7 @@ function cambiarCantidad(productoId, delta) {
 }
 
 function setCantidad(productoId, valor) {
+    quitarPromo(productoId);
     if (document.getElementById('venta-estado').value !== 'Entregado') return;
     const p = productosGlobal.find(x => String(x.id) === String(productoId));
     if (!p) return;
@@ -2882,6 +2856,8 @@ function renderCarritoResumen() {
                     ${esEspecial ? '<span class="badge-especial">ESPECIAL</span>' : ''}
                 `}
             </div>
+            <div class="cart-price-note">${p.precio_fabrica==null?'Sin precio de fábrica. Se usará la comisión anterior.':'Fábrica '+fmtBs(p.precio_fabrica)+' · Comisión '+fmtBs((precio-Number(p.precio_fabrica))*cant)}</div>
+            ${!precioBloqueado && cant%6===0 && p.precio_fabrica!=null ? `<button type="button" class="prestamo-btn ghost" onclick="promoSeis('${p.id}')">5 + 1 · Cobrar ${fmtBs(precioBase*cant/6*5)} por ${cant}</button>`:''}
             ${precioBloqueado
                 ? `<div class="cart-price-note"><i class="fa-solid fa-lock"></i> Precio fijo para cliente mayorista.</div>`
                 : (esEspecial ? `<div class="cart-price-note">Precio normal: ${fmtBs(precioBase)}</div>` : '')}
@@ -2894,6 +2870,7 @@ function renderCarritoResumen() {
 }
 
 function setPrecioVenta(productoId, valor) {
+    quitarPromo(productoId);
     const p = productosGlobal.find(x => String(x.id) === String(productoId));
     if (!p) return;
 
@@ -4014,7 +3991,7 @@ async function cargarNotasRuta(){
             const b=document.createElement('button');
             b.type='button';
             b.className='reporte-final-link';
-            b.textContent=n.cliente+' · '+fmtBs(n.pendiente)+(n.vence<hoy?' · Vencida ':' · Vence ')+n.vence.split('-').reverse().join('/')+' · Cobrar';
+            b.textContent=n.cliente+(n.mensual?' · Mensual':'')+' · '+fmtBs(n.pendiente)+(n.vence<hoy?' · Vencida ':' · Vence ')+n.vence.split('-').reverse().join('/')+' · Cobrar';
             b.onclick=()=>abrirAbonoChofer(n.cliente_id);
             lista.append(b);
         }
@@ -4149,7 +4126,7 @@ function compararJornada() {
     const vacios = jornadaEl('vacios').valueAsNumber;
     const otros=jornadaEl('competencia');
     otros.max=Number.isFinite(vacios)?String(vacios):'2147483647';
-    jornadaEl('etiquetas').textContent=otros.valueAsNumber>vacios?'Revisa el total de vacíos.':'Etiquetas a Bs 1 por envase · '+fmtBs(otros.valueAsNumber||0);
+    jornadaEl('etiquetas').textContent=otros.valueAsNumber>vacios?'Revisa el total de vacíos.':'Etiquetas a Bs 1 por envase · '+fmtBs((otros.valueAsNumber||0)+(resumenJornada.competencia_recarga||0))+' incluidas las recargas';
     const centavos = Math.round(efectivo*100) - Math.round(resumenJornada.esperado*100);
     const envases = vacios - resumenJornada.vacios;
     const diferencias = [];
@@ -4178,7 +4155,7 @@ function pintarJornada(data) {
     const filas = [
         ['Ventas ('+r.entregas+')',fmtBs(r.ventas)],['QR',fmtBs(r.qr)],['Transferencia',fmtBs(r.transferencia)],
         ['Crédito',fmtBs(r.credito)],['Ventas en efectivo',fmtBs(r.efectivo)],['+ Abonos en efectivo',fmtBs(r.abonos)],
-        ['− Gastos en efectivo',fmtBs(r.gastos)],['Vacíos registrados',r.vacios],['Efectivo a rendir',fmtBs(r.esperado)]
+        ['− Gastos en efectivo',fmtBs(r.gastos)],['Vacíos de ventas',r.vacios_ventas??r.vacios],['Ya recibidos en recargas',r.retornos||0],['Rechazados incluidos',r.rechazos_recarga||0],['Canastillos recibidos',r.canastillos||0],['Vacíos pendientes',r.vacios],['Efectivo a rendir',fmtBs(r.esperado)]
     ];
     if (data.creado) filas.push(['Efectivo declarado',fmtBs(data.efectivo)],['Vacíos declarados',data.vacios],
         ['Diferencia de efectivo',fmtBs(data.efectivo-r.esperado)],['Diferencia de vacíos',data.vacios-r.vacios]);
@@ -4236,16 +4213,17 @@ function calcularComisionesChofer(entregas) {
         if ((e.estado || 'Entregado') !== 'Entregado') return;
         (e.entregas_detalles || []).forEach(d => {
             const cantidad = Number(d.cantidad || 0);
-            const comisionUnitaria = Number(d.comision_unitaria || 0);
+            const fabrica=d.precio_fabrica,precio=d.precio_unitario;
+            const comisionUnitaria = fabrica!=null && precio!=null ? (Math.round(precio*100)-Math.round(fabrica*100))/100 : Number(d.comision_unitaria || 0);
             const subtotal = cantidad * comisionUnitaria;
             total += subtotal;
-            if (subtotal === 0) return;
+            if (!cantidad) return;
 
-            const clave = `${d.producto_id || d.productos?.nombre || 'producto'}|${comisionUnitaria}`;
+            const clave = `${d.producto_id || d.productos?.nombre || 'producto'}|${comisionUnitaria}|${precio}|${fabrica}`;
             const item = porProducto.get(clave) || {
                 nombre: d.productos?.nombre || 'Producto',
                 cantidad: 0,
-                comisionUnitaria,
+                comisionUnitaria,precio,fabrica,
                 total: 0
             };
             item.cantidad += cantidad;
@@ -4465,7 +4443,7 @@ function renderReporteFinalChofer() {
     if (cont) {
         cont.innerHTML = r.comisiones.length
             ? r.comisiones.map(c => `<div class="reporte-row">
-                <span>${c.cantidad}x ${esc(c.nombre)} <small style="color:var(--text-muted);">(${fmtBs(c.comisionUnitaria)} c/u)</small></span>
+                <span>${c.cantidad}x ${esc(c.nombre)} <small style="color:var(--text-muted);">${c.fabrica==null?'Sin precio de fábrica · comisión anterior':fmtBs(c.precio)+' − '+fmtBs(c.fabrica)} · ${fmtBs(c.comisionUnitaria)} c/u</small></span>
                 <strong>${fmtBs(c.total)}</strong>
             </div>`).join('')
             : '<div class="reporte-empty">Hoy no hay comisiones registradas. Revisa que los productos tengan comisión configurada.</div>';
@@ -4797,7 +4775,7 @@ function abrirModalGasto() {
     });
     document.getElementById('gasto-monto').value = '';
     document.getElementById('gasto-descripcion').value = '';
-    document.getElementById('gasto-metodo').value = 'Efectivo';
+    seleccionarCategoriaGasto('Gasolina');
     actualizarPreviewGasto();
     document.getElementById('modal-gasto').style.display = 'flex';
     setTimeout(() => document.getElementById('gasto-monto').focus(), 120);
@@ -4808,7 +4786,11 @@ function cerrarModalGasto() {
 }
 
 function seleccionarCategoriaGasto(categoria) {
+    if(categoria==='Mantenimiento')return toast('Administración registra el mantenimiento en caja chica.','warning');
     categoriaGastoActual = categoria;
+    const metodo=document.getElementById('gasto-metodo');
+    metodo.disabled=categoria==='Gasolina';
+    if(metodo.disabled)metodo.value='Efectivo';
     document.querySelectorAll('#gasto-categorias .gasto-cat-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.cat === categoria);
     });
@@ -4846,7 +4828,8 @@ async function guardarGasto() {
     }
 
     const detalle = document.getElementById('gasto-descripcion').value.trim();
-    const metodo = document.getElementById('gasto-metodo').value;
+    if(categoriaGastoActual==='Mantenimiento')return toast('Usa caja chica desde administración.','warning');
+    const metodo = categoriaGastoActual==='Gasolina'?'Efectivo':document.getElementById('gasto-metodo').value;
     const flotaNombre = unidadActual?.nombre || 'Sin flota';
     const choferNombre = datosChoferLogueado.nombre || datosChoferLogueado.codigo || 'Chofer';
 
@@ -5721,6 +5704,7 @@ function renderSolicitudesChofer() {
                         ${s.prioridad === 'Urgente' ? '<span class="ops-pill urgente">Urgente</span>' : ''}
                     </div>
                     <div class="ops-card-sub" style="margin-top:4px;">${esc(resumen || 'Sin productos')}</div>
+                    <div class="ops-card-sub">${esc(s.notas||'')}</div>
                     <div class="ops-card-sub">${pcFechaCorta(s.created_at)} · ${Number(s.total_unidades || 0)} unidad(es)${s.respuesta ? ' · ' + esc(s.respuesta) : ''}</div>
                 </div>
                 ${s.estado === 'Pendiente'
@@ -5885,6 +5869,7 @@ async function abrirModalSolicitudProducto() {
     if (prioridad) prioridad.value = 'Normal';
     const notas = document.getElementById('sp-notas');
     if (notas) notas.value = '';
+    for(const key of 'vckd')document.getElementById('sp-'+key).value=0;
 
     const chipsEl = document.getElementById('sp-almacen-chips');
     if (chipsEl) chipsEl.innerHTML = '<span class="prestamo-help" style="margin:0;"><i class="fa-solid fa-circle-notch fa-spin"></i> Consultando stock del almacén...</span>';
@@ -6042,6 +6027,9 @@ async function guardarSolicitudProducto(e) {
         return;
     }
 
+    const retorno=Object.fromEntries([...'vckd'].map(k=>[k,document.getElementById('sp-'+k).valueAsNumber]));
+    if(Object.values(retorno).some(n=>!Number.isInteger(n)||n<0||n>99999)||retorno.c>retorno.v)
+        return toast('Revisa los conteos. La competencia está incluida en el total.','warning');
     const btn = document.getElementById('btn-sp-guardar');
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Verificando stock...'; }
 
@@ -6075,7 +6063,8 @@ async function guardarSolicitudProducto(e) {
 
         if (btn) btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Enviando...';
 
-        const { data, error } = await supabaseClient.rpc('rpc_crear_solicitud_producto', {
+        const { data, error } = await supabaseClient.rpc('rpc_solicitar_recarga', {
+            p_retorno: retorno,
             p_flota_id: flotaId,
             p_chofer_id: datosChoferLogueado?.id || null,
             p_solicitado_por: datosChoferLogueado?.nombre || 'Chofer',
@@ -6226,93 +6215,6 @@ function renderCajaChicaChofer() {
         </div>`).join('');
 }
 
-async function registrarAporteDiarioChofer() {
-    const flotaId = flotaActualId();
-    if (!flotaId) return toast('No tienes una camioneta activa.', 'warning');
-    const okAporte = await uiConfirmar({
-        titulo: 'Aporte diario a caja chica',
-        mensaje: '¿Registrar el aporte diario de Bs. 50.00 a la caja chica de tu camioneta?',
-        detalles: [
-            { label: 'Camioneta', value: unidadActual?.nombre || 'En ruta' },
-            { label: 'Monto del aporte', value: 'Bs. 50.00' },
-            { label: 'Fecha', value: hoyISO() }
-        ],
-        icono: 'fa-coins',
-        tono: 'primary',
-        textoConfirmar: 'Registrar Bs. 50.00',
-        textoCancelar: 'Cancelar'
-    });
-    if (!okAporte) return;
-
-    try {
-        const { data, error } = await supabaseClient.rpc('rpc_aporte_diario_caja_chica', {
-            p_flota_id: flotaId,
-            p_fecha: hoyISO(),
-            p_monto: 50,
-            p_registrado_por: datosChoferLogueado?.nombre || 'Chofer'
-        });
-        if (error) throw error;
-        await cargarCajaChicaChofer();
-        toast(data?.ya_existia ? 'El aporte de hoy ya estaba registrado.' : 'Aporte de Bs. 50 registrado.', 'success');
-    } catch (e) {
-        toast('No se pudo registrar el aporte: ' + (e?.message || e), 'error');
-    }
-}
-
-function abrirModalCajaChicaChofer() {
-    if (!flotaActualId()) return toast('No tienes una camioneta activa.', 'warning');
-    const form = document.getElementById('form-caja-chica-chofer');
-    if (form) form.reset();
-    const fecha = document.getElementById('cc-ch-fecha');
-    if (fecha) fecha.value = hoyISO();
-    const metodo = document.getElementById('cc-ch-metodo');
-    if (metodo) metodo.value = 'Efectivo';
-    const cat = document.getElementById('cc-ch-categoria');
-    if (cat) cat.value = 'Cambio de aceite';
-    document.getElementById('cajaChicaChoferModal').style.display = 'flex';
-}
-
-function cerrarModalCajaChicaChofer() {
-    document.getElementById('cajaChicaChoferModal').style.display = 'none';
-}
-
-async function guardarCajaChicaChofer(e) {
-    e.preventDefault();
-    const flotaId = flotaActualId();
-    if (!flotaId) return toast('No tienes una camioneta activa.', 'warning');
-
-    const monto = Number(document.getElementById('cc-ch-monto')?.value || 0);
-    if (!monto || monto <= 0) return toast('Ingresa un monto válido.', 'warning');
-
-    const btn = document.getElementById('btn-cc-ch-guardar');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Guardando...'; }
-
-    try {
-        const { error } = await supabaseClient.rpc('rpc_registrar_caja_chica', {
-            p_flota_id: flotaId,
-            p_chofer_id: datosChoferLogueado?.id || null,
-            p_tipo: 'Egreso',
-            p_monto: monto,
-            p_categoria: document.getElementById('cc-ch-categoria')?.value || 'Otros',
-            p_descripcion: document.getElementById('cc-ch-descripcion')?.value || null,
-            p_fecha: document.getElementById('cc-ch-fecha')?.value || hoyISO(),
-            p_metodo_pago: document.getElementById('cc-ch-metodo')?.value || 'Efectivo',
-            p_registrado_por: datosChoferLogueado?.nombre || 'Chofer'
-        });
-        if (error) throw error;
-        cerrarModalCajaChicaChofer();
-        await cargarCajaChicaChofer();
-        toast('Egreso de caja chica registrado.', 'success');
-    } catch (err) {
-        toast('No se pudo registrar el egreso: ' + (err?.message || err), 'error');
-    } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar egreso'; }
-    }
-}
-
-// ============================================
-// REALTIME
-// ============================================
 function programarRecarga(clave, fn, retraso = 400) {
     clearTimeout(timersRealtime[clave]);
     timersRealtime[clave] = setTimeout(() => {

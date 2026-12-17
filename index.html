@@ -1832,6 +1832,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
     <div class="modal-container">
         <div class="modal-header"><h3><i class="fa-solid fa-pen-to-square"></i> Editar Cliente</h3><button class="modal-close" onclick="cerrarModal('editClienteModal')"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="input-group"><label>Nombre</label><input type="text" id="edit-cli-nombre"></div>
+<div class="input-group"><label for="edit-cli-plazo">Créditos nuevos</label><select id="edit-cli-plazo"><option value="dia">Vencen al día siguiente</option><option value="mes">Empresa · vencen a fin de mes</option></select><small>El saldo pendiente se retiene hasta el cobro.</small></div>
         <div class="input-group">
             <label>Tipo de Cliente</label>
             <select id="edit-cli-tipo-cliente">
@@ -3902,7 +3903,9 @@ async function confirmarRecarga() {
 // ============================================
 // CERRAR RUTA
 // ============================================
+let recepcionRutaLista=false;
 async function abrirCerrarRutaModal() {
+    recepcionRutaLista=false;
     cerrarModal('fleetModal');
     document.getElementById('cerrar-ruta-lista').innerHTML = '<div class="loading-text">Calculando...</div>';
     document.getElementById('cerrar-ruta-vacios').value = '0';
@@ -3960,7 +3963,10 @@ async function abrirCerrarRutaModal() {
         const stats = flotaObj ? await calcularResumenFlotaAbierta(flotaObj) : null;
         if (stats) {
             currentFleetStats = stats;
-            vaciosChoferActual = stats.vaciosAcum;
+            const {data:yaRecibidos,error:errRetorno}=await supabaseClient.rpc('rpc_retornos_ruta',{p_flota:flotaObj.id,p_desde:stats.desdeISO||null});
+            if(errRetorno)throw errRetorno;
+            vaciosChoferActual = Math.max(0,stats.vaciosAcum-Number(yaRecibidos));
+            recepcionRutaLista=true;
             cobranzaChoferActual = { ...stats.cobranzaAcum };
 
             if (infoPeriodo && (stats.esMultidia || stats.usandoCorte)) {
@@ -3970,9 +3976,7 @@ async function abrirCerrarRutaModal() {
 
             document.getElementById('cerrar-ruta-vacios').value = vaciosChoferActual;
             infoVacios.style.display = 'block';
-            infoVacios.innerHTML = (stats.esMultidia || stats.usandoCorte)
-                ? `<i class="fa-solid fa-circle-info"></i> El chofer registró <strong>${vaciosChoferActual}</strong> vacío(s) en el periodo (hoy: ${stats.vaciosHoy}). Ajusta el campo si el conteo físico es distinto.`
-                : `<i class="fa-solid fa-circle-info"></i> El chofer registró <strong>${vaciosChoferActual}</strong> vacío(s) hoy. Ajusta el campo si el conteo físico es distinto.`;
+            infoVacios.innerHTML = `Ventas · ${stats.vaciosAcum} vacíos. Recibidos en recargas · ${Number(yaRecibidos)}. Pendientes · <strong>${vaciosChoferActual}</strong>. Cuenta solo lo que recibes ahora.`;
 
             const totalCobrado = Object.values(cobranzaChoferActual).reduce((a, v) => a + v, 0);
             if (totalCobrado > 0) {
@@ -3986,7 +3990,8 @@ async function abrirCerrarRutaModal() {
             }
         }
     } catch (e) {
-        console.warn('No se pudieron leer los datos del chofer:', e?.message || e);
+        infoVacios.style.display='block';
+        infoVacios.textContent='No se pudo consultar el saldo de recargas. '+(e?.message||e);
     }
 
     try {
@@ -4080,6 +4085,7 @@ function actualizarCerrarRutaRechazadosUI() {
 }
 
 async function confirmarCerrarRuta() {
+    if(!recepcionRutaLista)return alert('Actualiza la ruta para comprobar las devoluciones antes de cerrar.');
     const vacios = parseInt(document.getElementById('cerrar-ruta-vacios').value) || 0;
     const rechazadosAlRecibir = Math.max(0, parseInt(document.getElementById('cerrar-ruta-rechazados')?.value, 10) || 0);
     const devRechazados = Math.max(0, parseInt(document.getElementById('cerrar-ruta-dev-rechazados')?.value, 10) || 0);
@@ -4256,10 +4262,17 @@ const JR=(function informesDeFlota(){
      const {data,error}=await supabaseClient.rpc('rpc_notas_jornada');
      if(turno!==serie)return;
      if(error||!Array.isArray(data))throw Error();
-     caja.innerHTML=data.length?'<p>Saldos actuales de todas las unidades, independientes de las fechas del informe.</p>'+tabla(
-       ['Cliente','Chofer','Vencimiento','Importe','Saldo'],data.map(n=>[esc(n.cliente),esc(n.chofer),
-         fecha(n.vence)+(n.vence<hoy()?' · Vencida':''),dinero(n.importe),dinero(n.pendiente)]),
-       ['Total','','','',dinero(suma(data,'pendiente'))]):'Sin notas pendientes.';
+     const grupos=new Map();
+     for(const n of data.filter(n=>n.mensual)){
+       const clave=n.cliente_id+'|'+n.vence;
+       const fila=grupos.get(clave)||{cliente:n.cliente,vence:n.vence,notas:0,saldo:0};
+       fila.notas++;fila.saldo+=Number(n.pendiente);grupos.set(clave,fila);
+     }
+     const mensual=grupos.size?'<h4>Empresas por cobrar · saldos por mes</h4>'+tabla(['Empresa','Vence','Notas abiertas','Saldo'],[...grupos.values()].map(n=>[esc(n.cliente),fecha(n.vence),n.notas,dinero(n.saldo)])):'';
+     caja.innerHTML=data.length?mensual+'<p>Saldos actuales de todas las unidades, independientes de las fechas del informe.</p>'+tabla(
+       ['Cliente','Chofer','Entrega','Vencimiento','Importe','Abonado','Saldo'],data.map(n=>[esc(n.cliente),esc(n.chofer),n.fecha?fecha(n.fecha):'–',
+         fecha(n.vence)+(n.vence<hoy()?' · Vencida':''),dinero(n.importe),dinero(n.importe-n.pendiente),dinero(n.pendiente)]),
+       ['Total','','','','','',dinero(suma(data,'pendiente'))]):'Sin notas pendientes.';
    }catch{if(turno===serie)caja.textContent='No se pudieron consultar los créditos. Verifica la actualización de Supabase.'}
  }
  async function cargar(){
@@ -4331,6 +4344,7 @@ const JR=(function informesDeFlota(){
    html+=tabla(['Concepto','Esperado','Declarado','Dif. declarada','Recibido','Dif. recibida'],[
      ['Efectivo',dinero(r.esperado),dinero(j.efectivo),dinero(j.efectivo-r.esperado),a?dinero(a.efectivo):'–',a?dinero(a.efectivo-r.esperado):'–'],
      ['Vacíos',r.vacios,j.vacios,j.vacios-r.vacios,a?.vacios??'–',a?a.vacios-r.vacios:'–']]);
+   if(r.retornos||r.canastillos)html+='<p>Recargas · '+Number(r.retornos)+' vacíos ya recibidos, incluidos '+Number(r.rechazos_recarga)+' rechazados y '+Number(r.competencia_recarga)+' de competencia · '+Number(r.canastillos)+' canastillos. El cuadro muestra el saldo final.</p>';
    html+='<p>Vacíos de competencia declarados · '+(r.competencia??'Sin dato')+'</p>';
    if(r.mantenimiento!=null){
      html+='<p>Crédito retenido '+dinero(r.credito_retenido)+' · Recuperado '+dinero(r.recuperado)+' · Aporte diario '+dinero(r.mantenimiento)+'</p>';
@@ -4384,7 +4398,7 @@ const JR=(function informesDeFlota(){
    const envases=35*a.cobrables;
    const r=j.resumen||{},retenido=centavos(r.credito_retenido||0),recuperado=centavos(r.recuperado||0),aporte=centavos(r.mantenimiento||0);
    const disponible=bruta-retenido+recuperado;
-   return {bruta:bruta/100,disponible:disponible/100,it:it/100,envases,etiquetas:a.competencia,neta:(disponible-aporte-it-100*(envases+a.competencia))/100};
+   return {bruta:bruta/100,disponible:disponible/100,it:it/100,envases,etiquetas:a.competencia+Number(r.competencia_recarga||0),neta:(disponible-aporte-it-100*(envases+a.competencia+Number(r.competencia_recarga||0)))/100};
  }
  function anticipar(i){
    const f=el('form'+i),j=visibles[i],salida=el('prev'+i);
@@ -5290,6 +5304,7 @@ function abrirEditarCliente(clienteId) {
     const c = clientesGlobal.find(x => String(x.id) === String(clienteId));
     if (!c) return;
     clienteEditActual = c;
+    document.getElementById('edit-cli-plazo').value=c.cobro_mensual?'mes':'dia';
     document.getElementById('edit-cli-nombre').value = c.nombre || '';
     document.getElementById('edit-cli-tipo-cliente').value = c.tipo_cliente || 'Minorista';
     document.getElementById('edit-cli-telefono').value = c.telefono || '';
@@ -5311,6 +5326,7 @@ async function guardarEdicionCliente() {
     try {
         const { error } = await supabaseClient.from('clientes').update({
             nombre: document.getElementById('edit-cli-nombre').value.trim(),
+            cobro_mensual: document.getElementById('edit-cli-plazo').value==='mes',
             tipo_cliente: document.getElementById('edit-cli-tipo-cliente').value,
             telefono: document.getElementById('edit-cli-telefono').value.trim() || null,
             direccion: document.getElementById('edit-cli-direccion').value.trim() || null,
@@ -8043,12 +8059,46 @@ function renderSolicitudesAdmin() {
     }).join('');
 }
 
+function confirmarRetorno(x,numero){
+    return new Promise(resolve=>{
+        const dialog=document.createElement('dialog');
+        dialog.style.cssText='padding:20px;border:none;border-radius:16px;width:min(94vw,440px);margin:auto;color:#15354a';
+        dialog.innerHTML='<form style="display:grid;gap:12px"><h3>Recibir y despachar</h3><p></p>'+
+          Object.entries({v:'Vacíos recibidos en total',c:'De ellos, competencia',k:'Canastillos vacíos',d:'Devolución de rechazos previos aparte',z:'Rechazados del total de hoy'}).map(([key,label])=>
+            `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px">${label}<input type="number" name="${key}" min="0" max="99999" required value="${Number(x[key]||0)}" style="max-width:94px;padding:9px"></label>`).join('')+
+          '<strong aria-live="polite"></strong><input name="motivo" maxlength="120" placeholder="Motivo del rechazo o diferencia" style="padding:10px"><button class="prestamo-btn primary">Confirmar recepción y carga</button><button type="button" class="prestamo-btn ghost">Cancelar</button></form>';
+        document.body.append(dialog);
+        const f=dialog.querySelector('form'),e=f.elements;
+        f.querySelector('p').textContent=numero+' · El chofer declara '+x.v+' vacíos, '+x.c+' de competencia, '+x.k+' canastillos y '+x.d+' rechazos previos.';
+        const conteo=()=>Object.fromEntries([...'vckdz'].map(k=>[k,e[k].valueAsNumber]));
+        f.oninput=()=>{
+            const n=conteo();
+            e.c.max=e.z.max=String(n.v);
+            e.motivo.required=n.z>0||[...'vckd'].some(k=>n[k]!==x[k]);
+            f.querySelector('strong').textContent=n.v>=n.z?'Almacén · '+(n.v-n.z)+' aptos y '+n.z+' rechazados':'Revisa los rechazados';
+        };
+        f.oninput();
+        dialog.onclose=()=>{dialog.remove();resolve(null)};
+        f.querySelector('button[type=button]').onclick=()=>dialog.close();
+        f.onsubmit=ev=>{ev.preventDefault();resolve({...conteo(),motivo:e.motivo.value.trim()});dialog.close()};
+        dialog.showModal();
+    });
+}
 async function resolverSolicitudProducto(id, estado) {
     const solicitud = (solicitudesAdminData.lista || []).find(s => String(s.id) === String(id));
     const numero = solicitud?.numero || 'la solicitud';
 
+    let retorno=null;
     if (estado === 'Despachada') {
-        if (!confirm(`¿Despachar ${numero}? El stock se cargará a la camioneta ${solicitud?.flota_nombre || ''}.`)) return;
+        try{
+            const {data,error}=await supabaseClient.rpc('rpc_retorno_pendiente',{p_id:id});
+            if(error)throw error;
+            if(data){
+                retorno=await confirmarRetorno(data,numero);
+                if(!retorno)return;
+            }
+        }catch(err){return alert('No se pudo verificar la recepción. '+err.message)}
+        if (!retorno && !confirm(`¿Despachar ${numero}? El stock se cargará a la camioneta ${solicitud?.flota_nombre || ''}.`)) return;
     } else if (estado === 'Rechazada') {
         const motivo = prompt('Motivo del rechazo:');
         if (motivo === null) return;
@@ -8059,7 +8109,9 @@ async function resolverSolicitudProducto(id, estado) {
     }
 
     try {
-        const { data, error } = await supabaseClient.rpc('rpc_resolver_solicitud_producto', {
+        const { data, error } = retorno
+            ? await supabaseClient.rpc('rpc_despachar_recarga',{p_id:id,p_recepcion:retorno})
+            : await supabaseClient.rpc('rpc_resolver_solicitud_producto', {
             p_solicitud_id: id,
             p_estado: estado,
             p_respuesta: typeof respuesta !== 'undefined' ? respuesta : null,
