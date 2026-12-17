@@ -529,6 +529,43 @@ create table if not exists public.cargas_diarias (
 );
 alter table public.cargas_diarias enable row level security;
 revoke all on public.cargas_diarias from public, anon, authenticated;
+create table if not exists public.aq_correcciones_flota (
+ lote bigint not null, flota_id uuid not null, producto_id uuid not null,
+ antes integer not null, despues integer not null, motivo text not null,
+ operador text not null, creado timestamptz not null default now(),
+ primary key(lote,flota_id,producto_id)
+);
+alter table public.aq_correcciones_flota enable row level security;
+revoke all on public.aq_correcciones_flota from public,anon,authenticated;
+
+-- Conteo físico. Cambiar ambas cantidades conserva la diferencia ya vendida.
+create or replace function public.rpc_corregir_stock_flota(
+ p_flota uuid,p_producto uuid,p_esperado integer,p_nuevo integer,p_motivo text
+) returns integer language plpgsql security definer set search_path=public,pg_temp as $$
+declare fila public.flota_stock%rowtype; conductor uuid;
+begin
+ if (public.fn_aquapanel_usuario_activo() and public.fn_aquapanel_es_propietario()) is not true
+ then raise exception 'Solo el propietario puede corregir cantidades'; end if;
+ if p_nuevo is null or p_nuevo<0 or p_esperado is null or p_nuevo=p_esperado
+ or coalesce(length(btrim(p_motivo)),0) not between 3 and 250
+ then raise exception 'Revisa la cantidad y el motivo'; end if;
+ select chofer_id into conductor from public.flota where id=p_flota and estado='ruta' for update;
+ if not found then raise exception 'La camioneta ya no está en ruta'; end if;
+ select * into strict fila from public.flota_stock
+ where flota_id=p_flota and producto_id=p_producto for update;
+ if fila.cantidad_actual is distinct from p_esperado or fila.cantidad_inicial is null
+ then raise exception 'Cambió el saldo. Vuelve a abrir la camioneta'; end if;
+ if exists(select 1 from public.liquidaciones_diarias where chofer_id=conductor
+    and dia=(now() at time zone 'America/La_Paz')::date)
+ then raise exception 'La jornada ya fue enviada. Revisa la liquidación antes de corregir'; end if;
+ insert into public.aq_correcciones_flota(lote,flota_id,producto_id,antes,despues,motivo,operador)
+ values(txid_current(),p_flota,p_producto,p_esperado,p_nuevo,btrim(p_motivo),public.fn_aquapanel_operador_actual());
+ update public.flota_stock set cantidad_inicial=cantidad_inicial-p_esperado+p_nuevo,cantidad_actual=p_nuevo
+ where flota_id=p_flota and producto_id=p_producto;
+ return p_nuevo;
+end $$;
+revoke all on function public.rpc_corregir_stock_flota(uuid,uuid,integer,integer,text) from public,anon;
+grant execute on function public.rpc_corregir_stock_flota(uuid,uuid,integer,integer,text) to authenticated;
 create or replace function public.aq_anotar_carga() returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare incremento numeric;
@@ -580,7 +617,8 @@ with periodo as (
  from public.entregas e join unidades u on u.id=e.flota_id cross join periodo
  where e.created_at>=ini and e.created_at<fin and coalesce(e.estado,'Entregado')='Entregado'
 ), cargas as (
- select a.flota_id,a.producto_id,a.cantidad,dense_rank() over(partition by a.flota_id order by a.lote) despacho
+ select a.flota_id,a.producto_id,a.cantidad,dense_rank() over(partition by a.flota_id order by a.lote) despacho,
+ exists(select from public.aq_correcciones_flota z where z.lote=a.lote and z.flota_id=a.flota_id and z.producto_id=a.producto_id) ajuste
  from public.cargas_diarias a join unidades u on u.id=a.flota_id cross join periodo
  where a.creado>=ini and a.creado<fin
 ), articulos as (
@@ -601,7 +639,8 @@ with periodo as (
  coalesce((select sum(t.cantidad) from articulos t where t.flota_id=x.flota_id and t.producto_id=x.producto_id),0) vendido,
  (select jsonb_agg(jsonb_build_array(a.cantidad,a.precio_unitario,a.precio_fabrica) order by a.precio_unitario,a.cantidad,a.precio_fabrica)
   from articulos a where a.flota_id=x.flota_id and a.producto_id=x.producto_id) precios,
- (select jsonb_agg(jsonb_build_array(k.despacho,k.cantidad) order by k.despacho,k.cantidad)
+ (select jsonb_agg(case when k.ajuste then jsonb_build_array(k.despacho,k.cantidad,'ajuste')
+  else jsonb_build_array(k.despacho,k.cantidad) end order by k.despacho,k.cantidad)
   from cargas k where k.flota_id=x.flota_id and k.producto_id=x.producto_id) cargas,
  s.final saldo
  from productos_dia x left join public.productos p on p.id=x.producto_id

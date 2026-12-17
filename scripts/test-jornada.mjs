@@ -25,6 +25,22 @@ const ctx = vm.createContext({
     }}
 });
 vm.runInContext(html.slice(html.indexOf('const jornadaEl ='),html.indexOf('function calcularComisionesChofer(')),ctx);
+const hoyVenta=new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'});
+const clasica={producto_id:7,nombre:'Agua Clásica',anterior:10,cargas:[[1,20]],saldo:30};
+const inventario=[{id:1,productos:[clasica]}];
+ctx.unidadSeleccionadaId=1;
+ctx.mostrarCargasVenta({hoy:hoyVenta,inventario});
+assert.match(ctx.detalleVenta(7,30),/Última carga del día: 20.*Saldo anterior: 10.*Vendidos: 0/);
+assert.match(ctx.notaDiaria(inventario),/Saldo final: 30.*Última carga del día: 20/);
+clasica.precios=[[5,10,6]];
+clasica.saldo=25;
+assert.match(ctx.detalleVenta(7,25),/Última carga del día: 20.*Vendidos: 5/);
+assert.equal(ctx.detalleVenta(7,30),'');
+clasica.cargas=[[1,5],[2,12],[2,8]];
+clasica.saldo=30;
+assert.match(ctx.notaDiaria(inventario),/Saldo final: 30.*Última carga del día: 20.*\+5 \+20.*Vendidos: 5/);
+ctx.unidadSeleccionadaId=2;
+assert.equal(ctx.detalleVenta(7,30),'');
 await ctx.consultarJornada();
 assert.equal(el('j-reintentar').hidden,false);
 assert.equal(el('j-form').hidden,true);

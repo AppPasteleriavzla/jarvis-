@@ -2354,7 +2354,7 @@ function switchScreen(name, navEl) {
     if (name === 'ruta') { actualizarNotaRuta(); buscarRutaActiva(); cargarClientesDeRuta().then(() => cargarPedidosDeRuta()); cargarSolicitudesChofer(); }
     if (name === 'historial') { fetchHistorialVentasChofer(); cargarBotellonesRechazadosChofer(); }
     if (name === 'clientes') renderDirectorioGPS();
-    if (name === 'vender') { renderCatalogoProductos(); }
+    if (name === 'vender') { renderCatalogoProductos(); actualizarNotaRuta(); }
     if (name === 'gastos') { cargarGastosChofer(); cargarCajaChicaChofer(); }
     if (name === 'prestamos') cargarPrestamosChofer();
 }
@@ -2761,8 +2761,9 @@ function renderCatalogoProductos() {
                         </div>
                     `}
 
+                    <div data-carga-producto="${esc(String(p.id))}" style="font-size:0.73rem;line-height:1.45;color:var(--text-muted)">${detalleVenta(p.id,stock)}</div>
                     <div class="producto-selector-stock ${stockCls}">
-                        Stock: ${stock} ${stock === 0 ? '(AGOTADO)' : ''}
+                        Disponible para vender: ${stock} ${stock === 0 ? '(AGOTADO)' : ''}
                     </div>
                 </div>
                 <div class="qty-control">
@@ -4124,14 +4125,46 @@ async function registrarAbonoChofer() {
 const jornadaEl = id => document.getElementById('j-' + id);
 let resumenJornada, diaLiquidado, enviandoJornada = false;
 let fechaJornada='', hoyJornada='', fechasPendientes=[];
+function movimientosProducto(p){
+    const lotes=new Map();
+    const ajustes=[];
+    for(const [numero,cantidad,tipo] of p.cargas||[]){
+        if(tipo==='ajuste'){ajustes.push(Number(cantidad));continue;}
+        lotes.set(numero,(lotes.get(numero)||0)+Number(cantidad));
+    }
+    const cargas=[...lotes.values()].filter(n=>n!==0);
+    const ultima=cargas.filter(n=>n>0).pop();
+    const vendido=(p.precios||[]).reduce((n,x)=>n+Number(x[0]),0);
+    const detalle=['Saldo anterior: '+esc(String(p.anterior??'–'))];
+    if(cargas.length>1||cargas.some(n=>n<0)){
+        detalle.push('Cargas y ajustes: '+cargas.map(n=>n>0?'+'+n:String(n)).join(' '));
+    }
+    if(ajustes.length)detalle.push('Correcciones: '+ajustes.map(n=>n>0?'+'+n:String(n)).join(' '));
+    detalle.push('Vendidos: '+vendido);
+    return '<strong>'+(ultima?'Última carga del día: '+ultima:'Sin cargas del día')+'</strong><br>'+detalle.join(' · ');
+}
+let notaVenta=null;
+function detalleVenta(id,stock){
+    if(!notaVenta||notaVenta.hoy!==new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'}))return '';
+    const unidad=notaVenta.inventario?.find(u=>String(u.id)===String(unidadSeleccionadaId));
+    const p=unidad?.productos?.find(item=>String(item.producto_id)===String(id));
+    return p && p.saldo!=null && Number(p.saldo)===Number(stock)?movimientosProducto(p):'';
+}
+function mostrarCargasVenta(data){
+    notaVenta=data;
+    for(const nodo of document.querySelectorAll?.('[data-carga-producto]')||[]){
+        const id=nodo.dataset.cargaProducto;
+        nodo.innerHTML=detalleVenta(id,stockCamion[id]?.cantidad_actual??0);
+    }
+}
 function notaDiaria(unidades){
     return (unidades||[]).map(u=>{
         const rows=(u.productos||[]).map(p=>{
-            const total=(p.cargas||[]).reduce((n,x)=>n+Number(x[1]),0);
-            const vendido=(p.precios||[]).reduce((n,x)=>n+Number(x[0]),0);
-            return '<tr>'+[p.nombre,p.anterior,total,p.disponible,vendido,p.saldo].map(v=>'<td style="padding:7px;border-bottom:1px solid #dce4eb">'+esc(String(v??'–'))+'</td>').join('')+'</tr>';
+            return '<div style="padding:9px 0;border-bottom:1px solid #dce4eb;font-size:13px;line-height:1.5">'+
+                '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(p.nombre||'Producto')+'</b><b>Saldo final: '+esc(String(p.saldo??'–'))+'</b></div>'+
+                movimientosProducto(p)+'</div>';
         }).join('');
-        return rows?'<b>'+esc(u.nombre||'Camioneta')+'</b><div style="overflow:auto"><table style="width:100%;font-size:13px;text-align:right"><thead><tr><th>Producto</th><th>Anterior</th><th>Carga</th><th>Disponible</th><th>Vendido</th><th>Saldo</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'';
+        return rows?'<section><b>'+esc(u.nombre||'Camioneta')+'</b>'+rows+'</section>':'';
     }).join('');
 }
 function elegirFecha(dia){
@@ -4162,6 +4195,7 @@ function actualizarFechas(data){
     jornadaEl('ayuda').textContent=dia===hoyJornada?'Cuenta lo que entregas al final del día.':'Jornada anterior. Usa el efectivo y los vacíos de esa fecha. No incluyas movimientos de hoy.';
     jornadaEl('productos').innerHTML=notaDiaria(data.inventario);
     if(dia===hoyJornada){
+        mostrarCargasVenta(data);
         diaLiquidado=data.creado?dia:null;
         jornadaEl('ruta').innerHTML=jornadaEl('productos').innerHTML;
         jornadaEl('ruta').parentElement && (jornadaEl('ruta').parentElement.hidden=!jornadaEl('ruta').innerHTML);
@@ -4170,6 +4204,7 @@ function actualizarFechas(data){
 async function actualizarNotaRuta(){
     const {data,error}=await supabaseClient.rpc('rpc_jornada_fecha',{});
     if(error)return toast('No se pudo consultar la nota.','warning');
+    mostrarCargasVenta(data);
     jornadaEl('ruta').innerHTML=notaDiaria(data.inventario)||'Sin productos hoy.';
     jornadaEl('ruta').parentElement.hidden=false;
 }
@@ -6308,7 +6343,10 @@ function suscribirRealtime() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'flota_stock' }, (payload) => {
             const fila = payload.new || payload.old || {};
             if (unidadSeleccionadaId && fila.flota_id && fila.flota_id !== unidadSeleccionadaId) return;
-            programarRecarga('stock', () => buscarRutaActiva());
+            programarRecarga('stock', () => {
+                if(document.getElementById('screen-vender').classList.contains('active')) actualizarNotaRuta();
+                return buscarRutaActiva();
+            });
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'productos' }, () => {
             programarRecarga('productos', () => cargarProductosGlobales().then(() => {

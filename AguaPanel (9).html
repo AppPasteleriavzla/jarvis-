@@ -3804,12 +3804,50 @@ async function openFleetModal(id) {
 
     const { data: stock } = await supabaseClient.from('flota_stock').select('id, producto_id, cantidad_actual, cantidad_inicial, productos(nombre, requiere_envase)').eq('flota_id', id);
     const stockDiv = document.getElementById('modal-fleet-stock');
+    if(String(currentFleetId)!==String(id))return;
     if (!stock || !stock.length) stockDiv.innerHTML = '<div class="loading-text">Sin productos cargados</div>';
     else stockDiv.innerHTML = stock.map(s => `
         <div class="hist-row" style="gap:12px;align-items:center;">
             <div style="flex:1;min-width:0;"><strong>${esc(s.productos?.nombre || 'Producto')}</strong> ${s.productos?.requiere_envase ? '<span style="font-size:0.65rem;color:var(--primary);">🔄</span>' : ''}<br><small style="color:var(--text-muted)">Cargado: ${Number(s.cantidad_inicial || 0)} · Disponible: ${Number(s.cantidad_actual || 0)}</small></div>
             <div style="text-align:right;display:flex;align-items:center;gap:8px;"><strong>${Number(s.cantidad_actual || 0)}</strong><button type="button" class="btn-sm" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;white-space:nowrap;" onclick="anularProductoFlota('${String(s.id)}','${String(s.producto_id)}','${String(id)}')"><i class="fa-solid fa-ban"></i> Anular</button></div>
-        </div>`).join('');
+        </div>
+        ${aqProfile?.rol==='propietario' && f.estado==='ruta' ? `
+        <details style="padding:6px 0 12px">
+            <summary style="cursor:pointer;color:var(--primary);font-weight:700">Corregir cantidad de ${esc(s.productos?.nombre||'producto')}</summary>
+            <form onsubmit="corregirStockFlota(event,'${id}','${s.producto_id}',${Number(s.cantidad_actual)})" style="display:grid;gap:8px;padding:10px;background:#f1f5f9;border-radius:8px">
+                <small>Escribe el total físico de la camioneta. Usa 0 si está vacía antes del despacho. Si ya recibió 20 y solo tiene 20, escribe 20. No se devuelve mercancía a fábrica.</small>
+                <label>Cantidad física <input name="conteo" type="number" min="0" step="1" max="2147483647" inputmode="numeric" required style="width:100%;padding:8px"></label>
+                <label>Motivo <input name="motivo" type="text" required minlength="3" maxlength="250" placeholder="Ej. Saldo anterior incorrecto" style="width:100%;padding:8px"></label>
+                <button type="submit" class="btn-sm">Confirmar corrección</button>
+            </form>
+        </details>` : ''}`).join('');
+}
+
+async function corregirStockFlota(event,flota,producto,antes){
+    event.preventDefault();
+    const form=event.currentTarget;
+    const nuevo=form.elements.conteo.valueAsNumber;
+    const motivo=form.elements.motivo.value.trim();
+    if(aqProfile?.rol!=='propietario'||String(currentFleetId)!==flota)return;
+    if(!Number.isInteger(nuevo)||nuevo<0||nuevo===antes||motivo.length<3)return alert('Revisa la nueva cantidad y el motivo.');
+    const nombre=form.closest('details').querySelector('summary').textContent;
+    if(!confirm(nombre+' en '+currentFleetName+' de '+antes+' a '+nuevo+' unidades. Se conservarán las ventas y el stock de fábrica. ¿Guardar?'))return;
+    const boton=form.querySelector('button');
+    boton.disabled=true;
+    let guardado=false;
+    try{
+        const {error}=await supabaseClient.rpc('rpc_corregir_stock_flota',{
+            p_flota:flota,p_producto:producto,p_esperado:antes,p_nuevo:nuevo,p_motivo:motivo
+        });
+        if(error)throw error;
+        guardado=true;
+        await fetchFlota();
+        if(String(currentFleetId)===flota)await openFleetModal(flota);
+        alert('Corrección registrada. Nuevo saldo: '+nuevo);
+    }catch(err){
+        alert(guardado?'Corrección guardada. Actualiza Flota para ver el saldo.':
+            err.code==='PGRST202'?'Falta ejecutar el SQL de corrección de flota en Supabase.':err.message);
+    }finally{boton.disabled=guardado;}
 }
 
 // Anula la carga de un producto antes de que la flota lo haya vendido o recargado.
@@ -4315,7 +4353,7 @@ const JR=(function informesDeFlota(){
  }
  function productos(u,j){
    const cols=Math.max(0,...u.productos.flatMap(p=>(p.cargas||[]).map(x=>x[0])));
-   const columnas=Array.from({length:cols},(_,i)=>'D'+(i+1));
+   const columnas=Array.from({length:cols},(_,i)=>u.productos.some(p=>(p.cargas||[]).some(x=>x[0]===i+1&&x[2]==='ajuste'))?'Ajuste':'D'+(i+1));
    const filas=u.productos.map(p=>{
      const ds=columnas.map((_,i)=>(p.cargas||[]).filter(x=>x[0]===i+1).reduce((s,x)=>s+x[1],0)||'–');
      const precios=p.precios||[],cant=precios.reduce((s,x)=>s+x[0],0),sub=precios.reduce((s,x)=>s+x[0]*x[1],0);
