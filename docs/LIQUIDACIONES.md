@@ -6,6 +6,14 @@
 2. Publica los HTML con `subir_github.bat`. El BAT no modifica Supabase.
 3. Para revisar desde Flota, usa una cuenta con `flota.ver`. Para aprobar, observar o reabrir requiere también `flota.cerrar_ruta` o ser propietario.
 
+## Jornadas pendientes y nota diaria
+
+Actualiza la base con el SQL completo. El chofer puede abrir el aviso de Ruta o entrar en Historial → Liquidar mi jornada y elegir una fecha pendiente de Bolivia. Antes de confirmar, comprueba la fecha y usa el conteo correspondiente a ese día. El cierre de ayer no modifica las ventas ni el inventario de hoy. Si ya hubo un corte administrativo, revisa primero Historial de cortes. El selector omite los días cubiertos hasta la fecha del último corte.
+
+La nota de carga muestra anterior, carga nueva, disponible, vendido y saldo. Por ejemplo, si quedan 10 y se reciben 20, hay 30 disponibles. Al vender 5 quedan 25. Solo se solicita la cantidad nueva. La liquidación económica deja la mercadería en la camioneta. Cerrar la ruta es otra operación.
+
+Los saldos quedan registrados desde la instalación. Si no hay saldo histórico, se muestra un guion. El primer día de instalación, el saldo anterior se estima a partir del disponible, las cargas y las ventas registradas. Liquida antes de reasignar una camioneta porque las ventas sin declaración dependen del chofer asignado.
+
 ## Recargas y gastos
 
 Antes de actualizar, comprueba que estén instalados los módulos de solicitudes, botellones y caja chica. La migración amplía esos módulos. Para despachar, asigna permisos de solicitudes y registro de botellones al despachador. Ejecuta `subir_github.bat --validar --no-pause` para las pruebas locales.

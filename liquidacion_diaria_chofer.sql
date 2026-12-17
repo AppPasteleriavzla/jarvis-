@@ -360,13 +360,36 @@ end $$;
 revoke all on function public.rpc_retorno_pendiente(uuid) from public,anon;
 grant execute on function public.rpc_retorno_pendiente(uuid) to authenticated;
 
-create or replace function public.rpc_jornada_chofer(
+-- Fechas de Bolivia con actividad sin declaración ni corte administrativo.
+create or replace function public.aq_pendientes(c uuid) returns date[]
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare hoy date:=(now() at time zone 'America/La_Paz')::date; corte timestamptz;
+begin
+ if to_regclass('public.liquidaciones_ruta') is not null then
+   execute 'select max(fecha_hasta) from public.liquidaciones_ruta where chofer_id=$1' into corte using c;
+ end if;
+ return array(
+   with unidades as (select id from public.flota where chofer_id=c),
+   actividad as (
+     select created_at instante from public.entregas where flota_id in (select id from unidades) and coalesce(estado,'Entregado')='Entregado'
+     union all select created_at from public.abonos where chofer_id=c or (chofer_id is null and flota_id in (select id from unidades))
+     union all select created_at from public.movimientos_caja where tipo='egreso' and (chofer_id=c or (chofer_id is null and flota_id in (select id from unidades)))
+     union all select recibido_en from public.aq_retornos where chofer=c and (recibidos+canastos_recibidos+previos_recibidos)>0
+   ), dias as (select distinct (instante at time zone 'America/La_Paz')::date dia from actividad)
+   select dia from dias where dia<hoy and (corte is null or dia>(corte at time zone 'America/La_Paz')::date)
+     and not exists(select from public.liquidaciones_diarias l where l.chofer_id=c and l.dia=dias.dia)
+   order by dia desc
+ );
+end $$;
+revoke all on function public.aq_pendientes(uuid) from public,anon,authenticated;
+
+create or replace function public.aq_cerrar_fecha(p_dia date,
   p_resumen jsonb default null, p_efectivo numeric default null,
   p_vacios integer default null, p_nota text default null
 ) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   c uuid := public.fn_aquapanel_chofer_actual();
-  d date := (now() at time zone 'America/La_Paz')::date;
+  d date := p_dia;
   inicio timestamptz := d::timestamp at time zone 'America/La_Paz';
   fin timestamptz := (d+1)::timestamp at time zone 'America/La_Paz';
   registro public.liquidaciones_diarias;
@@ -377,8 +400,12 @@ begin
     raise exception 'Se requiere un chofer activo';
   end if;
   perform pg_advisory_xact_lock(hashtext(c::text), d-date '2000-01-01');
+  perform pg_advisory_xact_lock(hashtext(c::text),-987654);
   select * into registro from public.liquidaciones_diarias where chofer_id=c and dia=d;
   if found then return to_jsonb(registro); end if;
+  if d<>(now() at time zone 'America/La_Paz')::date and not(d=any(public.aq_pendientes(c))) then
+    raise exception 'Fecha sin actividad pendiente o ya incluida en un corte.';
+  end if;
 
   with unidades as (select id from public.flota where chofer_id=c),
   ventas as (
@@ -440,6 +467,26 @@ begin
     returning * into registro;
   return to_jsonb(registro);
 end $$;
+revoke all on function public.aq_cerrar_fecha(date,jsonb,numeric,integer,text) from public,anon,authenticated;
+
+create or replace function public.rpc_jornada_fecha(p_dia date default null,p_resumen jsonb default null,
+ p_efectivo numeric default null,p_vacios integer default null,p_nota text default null)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare hoy date:=(now() at time zone 'America/La_Paz')::date;
+ d date:=coalesce(p_dia,hoy); c uuid:=public.fn_aquapanel_chofer_actual(); j jsonb;
+begin
+ j:=public.aq_cerrar_fecha(d,p_resumen,p_efectivo,p_vacios,p_nota);
+ return j||jsonb_build_object('hoy',hoy,'pendientes',public.aq_pendientes(c),
+  'inventario',coalesce(j->'archivo',public.aq_detalle_diario(c,d)));
+end $$;
+revoke all on function public.rpc_jornada_fecha(date,jsonb,numeric,integer,text) from public,anon;
+grant execute on function public.rpc_jornada_fecha(date,jsonb,numeric,integer,text) to authenticated;
+
+create or replace function public.rpc_jornada_chofer(
+ p_resumen jsonb default null,p_efectivo numeric default null,p_vacios integer default null,p_nota text default null
+) returns jsonb language sql security definer set search_path=public,pg_temp as $$
+ select public.aq_cerrar_fecha((now() at time zone 'America/La_Paz')::date,p_resumen,p_efectivo,p_vacios,p_nota)
+$$;
 revoke all on function public.rpc_jornada_chofer(jsonb,numeric,integer,text) from public,anon;
 grant execute on function public.rpc_jornada_chofer(jsonb,numeric,integer,text) to authenticated;
 
@@ -498,6 +545,28 @@ drop trigger if exists aq_carga on public.flota_stock;
 create trigger aq_carga after insert or update of cantidad_inicial on public.flota_stock
 for each row execute function public.aq_anotar_carga();
 
+-- El saldo se conserva en el vehículo. La nota solo observa movimientos.
+create table if not exists public.aq_saldos_stock(
+ flota_id uuid,producto_id uuid,dia date,inicial numeric,final numeric,
+ primary key(flota_id,producto_id,dia)
+);
+alter table public.aq_saldos_stock enable row level security;
+revoke all on public.aq_saldos_stock from public,anon,authenticated;
+create or replace function public.aq_saldo_stock() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ insert into public.aq_saldos_stock values(coalesce(new.flota_id,old.flota_id),coalesce(new.producto_id,old.producto_id),
+  (now() at time zone 'America/La_Paz')::date,coalesce(old.cantidad_actual,0),coalesce(new.cantidad_actual,0))
+ on conflict(flota_id,producto_id,dia) do update set final=excluded.final;
+ return null;
+end $$;
+drop trigger if exists aq_saldo_stock on public.flota_stock;
+create trigger aq_saldo_stock after insert or delete or update of cantidad_actual on public.flota_stock
+ for each row execute function public.aq_saldo_stock();
+insert into public.aq_saldos_stock
+ select flota_id,producto_id,(now() at time zone 'America/La_Paz')::date,null,sum(cantidad_actual)
+ from public.flota_stock group by flota_id,producto_id on conflict do nothing;
+
 -- La consulta interna solo se invoca desde funciones con control de acceso.
 create or replace function public.aq_detalle_diario(c uuid,d date) returns jsonb
 language sql stable security definer set search_path=public,pg_temp as $$
@@ -517,19 +586,29 @@ with periodo as (
 ), articulos as (
  select v.flota_id,t.producto_id,t.cantidad,t.precio_unitario,t.precio_fabrica
  from ventas v join public.entregas_detalles t on t.entrega_id=v.id
+), saldos as (
+ select distinct on (s.flota_id,s.producto_id) s.* from public.aq_saldos_stock s
+ join unidades u on u.id=s.flota_id where s.dia<=d order by s.flota_id,s.producto_id,s.dia desc
 ), productos_dia as (
- select flota_id,producto_id from articulos union select flota_id,producto_id from cargas
+ select flota_id,producto_id from saldos where final>0
+ union select flota_id,producto_id from articulos union select flota_id,producto_id from cargas
  union select s.flota_id,s.producto_id from public.flota_stock s join unidades u on u.id=s.flota_id
  where d=(now() at time zone 'America/La_Paz')::date and (s.cantidad_actual>0 or exists(select 1 from ventas v where v.flota_id=s.flota_id))
-), detalle as (
+), base as (
  select x.flota_id,x.producto_id,p.nombre,
+ case when s.dia=d then s.inicial else s.final end apertura,
+ coalesce((select sum(k.cantidad) from cargas k where k.flota_id=x.flota_id and k.producto_id=x.producto_id),0) carga,
+ coalesce((select sum(t.cantidad) from articulos t where t.flota_id=x.flota_id and t.producto_id=x.producto_id),0) vendido,
  (select jsonb_agg(jsonb_build_array(a.cantidad,a.precio_unitario,a.precio_fabrica) order by a.precio_unitario,a.cantidad,a.precio_fabrica)
   from articulos a where a.flota_id=x.flota_id and a.producto_id=x.producto_id) precios,
  (select jsonb_agg(jsonb_build_array(k.despacho,k.cantidad) order by k.despacho,k.cantidad)
   from cargas k where k.flota_id=x.flota_id and k.producto_id=x.producto_id) cargas,
- (select sum(s.cantidad_actual) from public.flota_stock s where s.flota_id=x.flota_id and s.producto_id=x.producto_id
-   and d=(now() at time zone 'America/La_Paz')::date) saldo
+ s.final saldo
  from productos_dia x left join public.productos p on p.id=x.producto_id
+ left join saldos s on s.flota_id=x.flota_id and s.producto_id=x.producto_id
+), detalle as (
+ select b.*,coalesce(apertura,saldo+vendido-carga) anterior,
+ coalesce(apertura+carga,saldo+vendido) disponible from base b
 )
 select coalesce(jsonb_agg(jsonb_build_object('id',u.id,'nombre',u.nombre,
  'ventas',coalesce((select jsonb_agg(to_jsonb(v) order by v.created_at,v.id) from ventas v where v.flota_id=u.id),'[]'),

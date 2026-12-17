@@ -1338,6 +1338,8 @@
 
     <!-- ============ MI RUTA ============ -->
     <div id="screen-ruta" class="screen active">
+<button id="j-aviso" hidden type="button" onclick="abrirPendiente()" style="width:100%;background:#fff2ce;color:#713c06;font-weight:bold;padding:14px;border:1px solid #e8b854;border-radius:12px;margin:8px 0"></button>
+<details hidden style="padding:12px;background:white;border-radius:12px;margin-bottom:12px"><summary style="font-weight:700;color:#075985">Nota de carga de hoy</summary><div id="j-ruta"></div><button type="button" class="reporte-final-link" onclick="actualizarNotaRuta()">Actualizar nota</button></details>
         <details id="notas-ruta" style="background:#e0f2fe;color:#075985;padding:12px;margin-bottom:12px;border-radius:12px" hidden>
           <summary id="notas-titulo" style="cursor:pointer;font-weight:800"></summary>
           <div id="notas-lista"></div>
@@ -1586,12 +1588,13 @@
 
         <details id="jornada" ontoggle="if(this.open) consultarJornada()">
             <summary><i class="fa-solid fa-cash-register"></i> <span id="j-titulo">Liquidar mi jornada</span></summary>
-            <div id="j-estado" role="status"></div>
+            <select hidden aria-label="Jornada que deseas liquidar" onchange="elegirFecha(this.value)" id="j-fecha" style="width:92%;margin:10px 4%;padding:12px;border-radius:8px"></select>
+<div id="j-estado" role="status"></div>
             <button type="button" class="reporte-final-link" id="j-reintentar" hidden onclick="consultarJornada()">Actualizar liquidación</button>
-            <div id="j-resumen"></div>
+            <div id="j-resumen"></div><div id="j-productos" style="padding:0 14px;overflow:auto"></div><p id="j-ayuda" style="padding:10px 14px"></p>
             <form id="j-form" hidden oninput="compararJornada()" onsubmit="enviarJornada(event)">
                 <label>Efectivo contado (Bs)<input required type="number" min="0" max="999999999999.99" step="0.01" inputmode="decimal" id="j-efectivo"></label>
-                <label>Vacíos que entregas ahora, sin repetir las recargas<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
+                <label>Vacíos del cierre de esa fecha, sin repetir las recargas<input required type="number" min="0" max="2147483647" step="1" inputmode="numeric" id="j-vacios"></label>
                 <label>De ese total, ¿cuántos son de la competencia?<input id="j-competencia" type="number" min="0" step="1" value="0" required inputmode="numeric"></label>
                 <p id="j-etiquetas"></p>
                 <div id="j-diferencia" aria-live="polite"></div>
@@ -2348,7 +2351,7 @@ function switchScreen(name, navEl) {
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     document.getElementById('screen-' + name).classList.add('active');
     if (navEl) navEl.classList.add('active');
-    if (name === 'ruta') { buscarRutaActiva(); cargarClientesDeRuta().then(() => cargarPedidosDeRuta()); cargarSolicitudesChofer(); }
+    if (name === 'ruta') { actualizarNotaRuta(); buscarRutaActiva(); cargarClientesDeRuta().then(() => cargarPedidosDeRuta()); cargarSolicitudesChofer(); }
     if (name === 'historial') { fetchHistorialVentasChofer(); cargarBotellonesRechazadosChofer(); }
     if (name === 'clientes') renderDirectorioGPS();
     if (name === 'vender') { renderCatalogoProductos(); }
@@ -2426,6 +2429,9 @@ async function procesarLogin(codigo, esAutomatico = false) {
             cargarClientesGlobales(),
             buscarRutaActiva()
         ]);
+        fechaJornada='';diaLiquidado=null;resumenJornada=null;
+        jornadaEl('aviso').hidden=true;
+        jornadaEl('ruta').parentElement.hidden=true;
         await Promise.all([fetchHistorialVentasChofer(), consultarJornada(), cargarNotasRuta()]);
         await cargarGastosChofer();
         await cargarClientesDeRuta();
@@ -4117,6 +4123,56 @@ async function registrarAbonoChofer() {
 
 const jornadaEl = id => document.getElementById('j-' + id);
 let resumenJornada, diaLiquidado, enviandoJornada = false;
+let fechaJornada='', hoyJornada='', fechasPendientes=[];
+function notaDiaria(unidades){
+    return (unidades||[]).map(u=>{
+        const rows=(u.productos||[]).map(p=>{
+            const total=(p.cargas||[]).reduce((n,x)=>n+Number(x[1]),0);
+            const vendido=(p.precios||[]).reduce((n,x)=>n+Number(x[0]),0);
+            return '<tr>'+[p.nombre,p.anterior,total,p.disponible,vendido,p.saldo].map(v=>'<td style="padding:7px;border-bottom:1px solid #dce4eb">'+esc(String(v??'–'))+'</td>').join('')+'</tr>';
+        }).join('');
+        return rows?'<b>'+esc(u.nombre||'Camioneta')+'</b><div style="overflow:auto"><table style="width:100%;font-size:13px;text-align:right"><thead><tr><th>Producto</th><th>Anterior</th><th>Carga</th><th>Disponible</th><th>Vendido</th><th>Saldo</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'';
+    }).join('');
+}
+function elegirFecha(dia){
+    if(enviandoJornada)return;
+    fechaJornada=dia;
+    consultarJornada();
+}
+function abrirPendiente(){
+    if(enviandoJornada||!fechasPendientes.length)return;
+    switchScreen('historial',document.querySelector('.nav-item[onclick*="historial"]'));
+    fechaJornada=fechasPendientes[0];
+    const panel=document.getElementById('jornada');
+    if(panel.open)consultarJornada();else panel.open=true;
+    panel.scrollIntoView({block:'start'});
+}
+function actualizarFechas(data){
+    const dia=data.resumen.dia;
+    hoyJornada=data.hoy||dia;
+    fechasPendientes=data.pendientes||[];
+    const fechas=[...new Set([hoyJornada,...fechasPendientes,dia])];
+    const selector=jornadaEl('fecha');
+    selector.innerHTML=fechas.map(d=>'<option value="'+esc(d)+'">'+(d===hoyJornada?'Hoy':fechasPendientes.includes(d)?'Sin enviar':'Enviada')+' · '+esc(d.split('-').reverse().join('/'))+'</option>').join('');
+    selector.value=dia;
+    selector.hidden=fechas.length<2;
+    const alerta=jornadaEl('aviso');
+    alerta.hidden=!fechasPendientes.length;
+    alerta.textContent='Jornadas sin enviar ('+fechasPendientes.length+') · Revisar '+(fechasPendientes[0]||'').split('-').reverse().join('/');
+    jornadaEl('ayuda').textContent=dia===hoyJornada?'Cuenta lo que entregas al final del día.':'Jornada anterior. Usa el efectivo y los vacíos de esa fecha. No incluyas movimientos de hoy.';
+    jornadaEl('productos').innerHTML=notaDiaria(data.inventario);
+    if(dia===hoyJornada){
+        diaLiquidado=data.creado?dia:null;
+        jornadaEl('ruta').innerHTML=jornadaEl('productos').innerHTML;
+        jornadaEl('ruta').parentElement && (jornadaEl('ruta').parentElement.hidden=!jornadaEl('ruta').innerHTML);
+    }
+}
+async function actualizarNotaRuta(){
+    const {data,error}=await supabaseClient.rpc('rpc_jornada_fecha',{});
+    if(error)return toast('No se pudo consultar la nota.','warning');
+    jornadaEl('ruta').innerHTML=notaDiaria(data.inventario)||'Sin productos hoy.';
+    jornadaEl('ruta').parentElement.hidden=false;
+}
 function jornadaCerrada() {
     return diaLiquidado === new Date().toLocaleDateString('sv-SE',{timeZone:'America/La_Paz'});
 }
@@ -4142,7 +4198,7 @@ function pintarJornada(data) {
     const r = data.resumen;
     if (resumenJornada?.dia !== r.dia) jornadaEl('form').reset();
     resumenJornada = r;
-    diaLiquidado = data.creado ? r.dia : null;
+    actualizarFechas(data);
     jornadaEl('titulo').textContent = data.creado ? 'Jornada liquidada' : 'Liquidar mi jornada';
     jornadaEl('estado').textContent = r.dia.split('-').reverse().join('/') + ' · ' +
         (data.creado ? 'Declaración enviada a administración.' : 'Revisa los movimientos registrados en el sistema.');
@@ -4183,14 +4239,19 @@ async function consultarJornada(params = {}) {
     jornadaEl('resumen').textContent = '';
     jornadaEl('estado').textContent = params.p_resumen ? 'Registrando liquidación…' : 'Consultando movimientos…';
     try {
-        const {data,error} = await supabaseClient.rpc('rpc_jornada_chofer',params);
+        jornadaEl('fecha').disabled=true;
+        jornadaEl('productos').innerHTML='';
+        let {data,error}=await supabaseClient.rpc('rpc_jornada_fecha',{...params,p_dia:fechaJornada||null});
+        if(error?.code==='PGRST202'&&!fechaJornada){
+            ({data,error}=await supabaseClient.rpc('rpc_jornada_chofer',params));
+        }
         if (error) throw error;
         pintarJornada(data);
     } catch (err) {
         jornadaEl('estado').textContent = err.code === 'PGRST202' ? 'Administración debe activar la liquidación diaria en Supabase.'
             : err.code === 'P0001' ? err.message : 'No se pudo verificar la liquidación. Comprueba tu conexión y actualiza.';
         jornadaEl('reintentar').hidden = false;
-    } finally { enviandoJornada = false; }
+     } finally { enviandoJornada = false; jornadaEl('fecha').disabled=false; }
 }
 
 async function enviarJornada(event) {
@@ -4200,7 +4261,7 @@ async function enviarJornada(event) {
     if (!jornadaEl('form').reportValidity()) return;
     const params = {p_resumen:{...resumenJornada,competencia:jornadaEl("competencia").valueAsNumber||0}, p_efectivo:jornadaEl('efectivo').valueAsNumber,
         p_vacios:jornadaEl('vacios').valueAsNumber,p_nota:jornadaEl('nota').value.trim()};
-    if (confirm('¿Cerrar la jornada con '+fmtBs(params.p_efectivo)+' y '+params.p_vacios+' vacíos? No podrás modificar esta declaración.')) {
+    if (confirm('¿Cerrar la jornada del '+resumenJornada.dia.split('-').reverse().join('/')+' con '+fmtBs(params.p_efectivo)+' y '+params.p_vacios+' vacíos? No podrás modificar esta declaración.')) {
         await consultarJornada(params);
     }
 }

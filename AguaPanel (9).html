@@ -4321,11 +4321,11 @@ const JR=(function informesDeFlota(){
      const precios=p.precios||[],cant=precios.reduce((s,x)=>s+x[0],0),sub=precios.reduce((s,x)=>s+x[0]*x[1],0);
      const valor=j.recepcion?.retornos?.[u.id+'/'+p.producto_id];
      const dif=valor!=null&&p.saldo!=null?valor-p.saldo:null;
-     return [esc(p.nombre||'Producto'),...ds,p.saldo??'–',valor??'–',dif?`<b class="jr-dif">${dif}</b>`:dif??'–',cant,
+     return [esc(p.nombre||'Producto'),p.anterior??'–',...ds,p.disponible??'–',p.saldo??'–',valor??'–',dif?`<b class="jr-dif">${dif}</b>`:dif??'–',cant,
        [...new Set(precios.map(x=>x[2]==null?'–':dinero(x[2])))].join(' / ')||'–',
        [...new Set(precios.map(x=>x[1]))].map(dinero).join(' / ')||'–',dinero(sub)];
    });
-   return tabla(['Producto',...columnas,'Saldo','Retorno','Dif.','Vendidos','Fábrica','Precio','Subtotal'],filas);
+   return tabla(['Producto','Anterior',...columnas,'Disponible','Saldo','Conteo físico','Dif.','Vendidos','Fábrica','Precio','Subtotal'],filas);
  }
  function detalle(j){
    const r=j.resumen,a=j.recepcion,h=j.historial||[];

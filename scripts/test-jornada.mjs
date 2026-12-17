@@ -17,7 +17,7 @@ let llamadas = 0;
 const ctx = vm.createContext({
     document:{getElementById:el},fmtBs:String,esc:s=>s.replaceAll('<','&lt;'),confirm:()=>true,
     supabaseClient:{rpc:async (nombre,p)=>{
-        assert.equal(nombre,'rpc_jornada_chofer');
+        assert.equal(nombre,'rpc_jornada_fecha');
         llamadas++;
         if (llamadas===1) return {error:{code:'offline'}};
         if (!p.p_resumen) return {data:{resumen:r}};
