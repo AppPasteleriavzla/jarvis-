@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="cielo" x2="0.8" y2="1">
+      <stop stop-color="#00b9e5"/>
+      <stop offset="1" stop-color="#004992"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#cielo)" d="M0 0h512v512H0z"/>
+  <path fill="#023774" opacity=".5" d="M0 383Q117 319 252 364T512 341V512H0Z"/>
+  <path fill="#20caf1" opacity=".38" d="M0 400Q130 451 310 394T512 430V512H0Z"/>
+  <g fill="#fff">
+    <path d="M114 158q0-20 20-20h144q20 0 20 20v139H114Z"/>
+    <path fill-rule="evenodd" d="M311 190h38q14 0 23 13l36 51q6 8 6 22v40q0 11-11 11H102v-17h209zm19 22v44h54l-31-44Z"/>
+    <path stroke="#fff" stroke-width="11" stroke-linecap="round" d="M77 208h61M93 241h41M68 274h62"/>
+    <circle cx="170" cy="331" r="35" stroke="#0560a6" stroke-width="9"/>
+    <circle cx="348" cy="331" r="35" stroke="#05529e" stroke-width="9"/>
+  </g>
+  <g fill="#0577b9">
+    <circle cx="170" cy="331" r="14"/><circle cx="348" cy="331" r="14"/>
+    <path d="M206 163c-13 23-40 49-40 71a40 40 0 0080 0c0-22-27-48-40-71"/>
+  </g>
+  <path fill="none" stroke="#86eaff" stroke-width="8" stroke-linecap="round" d="M181 234q0 14 14 20"/>
+</svg>

@@ -18,6 +18,7 @@ for %%A in (%*) do (
 
 set "APP_REPO_URL=https://github.com/AppPasteleriavzla/App.git"
 set "APP_BRANCH=main"
+set "CHOFER_PWA=chofer.webmanifest chofer-pwa.js chofer-sw.js chofer-180.png chofer-192.png chofer-512.png choferes_en_ruta.sql"
 
 echo ============================================
 echo   SUBIR CAMBIOS Y ACTUALIZAR EN GITHUB
@@ -33,6 +34,7 @@ if "!VALIDAR!"=="1" (
     exit /b 0
 )
 echo [AVISO] Antes de publicar aplica liquidacion_diaria_chofer.sql en Supabase.
+echo [AVISO] Para mostrar los choferes en ruta al iniciar, aplica choferes_en_ruta.sql una vez.
 echo [AVISO] Jornadas anteriores y notas requieren el SQL actualizado.
 echo [AVISO] Verifica solicitudes, botellones y caja chica antes de activar recargas.
 echo [AVISO] Configura el precio de fabrica de cada producto para las nuevas ventas.
@@ -207,7 +209,7 @@ if errorlevel 1 (
 
 copy /Y "AguaPanel (9).html" "!APP_TMP!\AguaPanel.html" >nul || goto :error_app
 copy /Y "Chofer (8).html" "!APP_TMP!\Chofer.html" >nul || goto :error_app
-for %%F in (agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql) do (
+for %%F in (agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql !CHOFER_PWA!) do (
     copy /Y "%%F" "!APP_TMP!\%%F" >nul || goto :error_app
 )
 
@@ -219,7 +221,7 @@ if not errorlevel 1 (
 if not "!GIT_USER!"=="" git config user.name "!GIT_USER!"
 if not "!GIT_EMAIL!"=="" git config user.email "!GIT_EMAIL!"
 
-git add AguaPanel.html Chofer.html agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql
+git add AguaPanel.html Chofer.html agua-guia.css agua-guia.js botellones_chofer.sql liquidacion_diaria_chofer.sql !CHOFER_PWA!
 if errorlevel 1 (
     popd
     goto :error_app
@@ -253,6 +255,7 @@ call :limpiar_copia
 echo.
 echo ============================================
 echo   Ejecuta la version actual de liquidacion_diaria_chofer.sql en Supabase.
+echo   Para la lista de rutas de Chofer, ejecuta choferes_en_ruta.sql una vez.
 echo   Este BAT solo publica los archivos.
 echo   LISTO: Cambios subidos a GitHub
 echo   - origin: !ORIGIN_URL! (!BRANCH!)
@@ -278,7 +281,7 @@ exit /b 0
 
 
 :validar_jornada
-for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_diaria_chofer.sql" "scripts\test-jornada.mjs") do (
+for %%F in ("AguaPanel (9).html" "Chofer (8).html" "index.html" "liquidacion_diaria_chofer.sql" "scripts\test-jornada.mjs" "chofer-local.webmanifest" !CHOFER_PWA!) do (
     if not exist "%%~F" (
         echo [ERROR] Falta %%~F
         exit /b 1

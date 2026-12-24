@@ -4,6 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Aqua Vita - Chofer</title>
+    <meta name="theme-color" content="#082640">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Chofer">
+    <link rel="apple-touch-icon" href="./chofer-180.png">
+    <link rel="icon" type="image/png" href="./chofer-192.png">
+    <link rel="manifest" href="./chofer.webmanifest" id="manifest-chofer">
+    <script>
+        if (location.pathname.endsWith('/Chofer%20(8).html')) {
+            document.getElementById('manifest-chofer').href='./chofer-local.webmanifest';
+        }
+    </script>
+    <script src="./chofer-pwa.js" defer></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -23,11 +36,6 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-body); color: var(--text-main); line-height: 1.4; padding-bottom: 80px; }
-
-        /* LOGIN */
-        #login-overlay { position: fixed; inset: 0; background-color: var(--bg-body); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 2rem; }
-        .login-box { width: 100%; max-width: 400px; text-align: center; background: var(--surface); padding: 2rem; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); border: 1px solid var(--border); }
-        .login-icon { font-size: 3.5rem; color: var(--primary); margin-bottom: 1rem; }
 
         /* HEADER */
         header { background-color: rgba(15,23,42,0.92); backdrop-filter: blur(12px); color: var(--surface); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow-sm); }
@@ -392,55 +400,56 @@
             min-height: 100vh;
         }
 
+        /* Acceso público de Chofer */
+        body.en-acceso { overflow:hidden; }
+        body.en-acceso > :is(main,header,nav,.bottom-nav) { display:none; }
         #login-overlay {
-            background:
-                radial-gradient(circle at 18% 12%, rgba(56,189,248,.30), transparent 46%),
-                radial-gradient(circle at 88% 84%, rgba(16,185,129,.22), transparent 46%),
-                linear-gradient(160deg,#07111f 0%,#0a2942 58%,#0b3b5c 100%);
-            padding: 1.5rem;
-            overflow: hidden;
+            position:fixed; inset:0; z-index:9999; display:flex; flex-direction:column;
+            overflow-y:auto; overscroll-behavior:contain; padding:24px 14px;
+            background:radial-gradient(ellipse at 20% 0%,#10537b,transparent 62%),#082640;
+            font-family:'Plus Jakarta Sans',system-ui,sans-serif;
         }
-        #login-overlay::before,
-        #login-overlay::after {
-            content: '';
-            position: absolute;
-            border-radius: 50%;
-            pointer-events: none;
-            filter: blur(2px);
+        .login-box { margin:auto; width:min(100%,510px); flex:none; }
+        .acceso-marca,.acceso-titulo,.acceso-fila,#rutas-publicas li { display:flex; align-items:center; gap:10px; }
+        .acceso-marca { color:white; padding:0 4px 22px; }
+        .acceso-marca img { width:54px; border-radius:15px; }
+        .acceso-marca h1 { font-size:1.38rem; letter-spacing:-.04em; }
+        .acceso-marca span { font-size:.9rem; font-weight:600; color:#aee6ff; }
+        .acceso-cuerpo { background:#fff; border-radius:22px; padding:clamp(14px,4vw,24px); }
+        .acceso-titulo { justify-content:space-between; padding-bottom:18px; }
+        .acceso-titulo h2 { font-size:clamp(1rem,4.3vw,1.2rem); line-height:1.35; letter-spacing:-.03em; }
+        .login-box button,#ayuda-instalar button,.instalar-chofer {
+            font:700 .88rem/1.3 'Plus Jakarta Sans',system-ui,sans-serif;
+            border:0; border-radius:12px; padding:12px 15px; min-height:46px; cursor:pointer;
+            background:#0369a1; color:white;
         }
-        #login-overlay::before {
-            width: 260px; height: 260px; left: -100px; bottom: -90px;
-            background: radial-gradient(circle, rgba(14,165,233,.35), transparent 70%);
+        .login-box .instalar-chofer { margin-left:auto; color:#fff; background:transparent; border:1px solid #78c3de; }
+        .instalar-chofer svg { vertical-align:middle; margin-right:5px; }
+        .login-box button:hover { background:#075985; }
+        .login-box :focus-visible,#ayuda-instalar button:focus-visible,.instalar-chofer:focus-visible { outline:3px solid #16bddd; outline-offset:3px; }
+        #abrir-acceso { flex:none; max-width:58%; }
+        #form-login { padding:0 0 18px; text-align:left; }
+        #form-login label { display:block; font-size:.82rem; font-weight:700; margin-bottom:6px; }
+        #input-codigo { min-width:0; flex:1; border:1px solid #91adbf; border-radius:12px; padding:12px; font:inherit; font-size:16px; }
+        #btn-login-submit:disabled { opacity:.6; }
+        #rutas-publicas { border-top:1px solid var(--border); }
+        #rutas-publicas ul { max-height:42vh; overflow:auto; }
+        #rutas-publicas li { padding:12px 0; font-size:.95rem; font-weight:700; overflow-wrap:anywhere; }
+        #rutas-publicas li + li { border-top:1px solid #edf2f6; }
+        #rutas-publicas li:last-child { padding-bottom:0; }
+        #rutas-publicas li::before { content:''; flex:0 0 9px; height:9px; background:#0a926d; border-radius:50%; margin:0 5px; }
+        #rutas-publicas li span { margin-left:auto; white-space:nowrap; color:#08745a; font-size:.8rem; }
+        #rutas-publicas p { padding-top:16px; color:#52647b; font-size:.9rem; line-height:1.55; }
+        #ayuda-instalar { margin:auto; border:0; padding:24px; width:min(390px,90vw); color:var(--text-main); border-radius:20px; }
+        #ayuda-instalar::backdrop { background:#001a32aa; }
+        #ayuda-instalar p { font-size:.96rem; line-height:1.6; margin:12px 0 18px; }
+        #ayuda-instalar button { width:100%; }
+        #screen-ruta .instalar-chofer { background:white; color:var(--primary-dark); margin:0 0 12px; width:100%; }
+        @media(max-width:380px) {
+            .login-box button { padding:10px; font-size:.81rem; }
+            .acceso-marca img { width:44px; }
+            .acceso-marca h1 { font-size:1.13rem; }
         }
-        #login-overlay::after {
-            width: 200px; height: 200px; right: -70px; top: -60px;
-            background: radial-gradient(circle, rgba(16,185,129,.28), transparent 70%);
-        }
-        .login-box {
-            position: relative;
-            z-index: 1;
-            max-width: 410px;
-            padding: 2.1rem 1.6rem 1.8rem;
-            border-radius: 30px;
-            background: rgba(255,255,255,.97);
-            border: 1px solid rgba(255,255,255,.65);
-            box-shadow: 0 35px 90px -24px rgba(0,0,0,.62);
-            backdrop-filter: blur(22px);
-        }
-        .login-icon {
-            width: 78px; height: 78px;
-            margin: 0 auto 1rem;
-            border-radius: 24px;
-            display: flex; align-items: center; justify-content: center;
-            background: linear-gradient(135deg,#38bdf8,#0369a1);
-            color: #fff;
-            font-size: 2.15rem;
-            box-shadow: 0 18px 34px -14px rgba(14,165,233,.85);
-        }
-        .login-box h2 { font-size: 1.6rem; letter-spacing: -.03em; }
-        .login-box p { line-height: 1.5; }
-        .login-hint { margin-top: 14px; font-size: .66rem; font-weight: 700; color: var(--text-muted); letter-spacing: .04em; text-transform: uppercase; }
-        .login-hint i { color: var(--primary); }
 
         header {
             background: linear-gradient(135deg, rgba(7,18,32,.98) 0%, rgba(8,38,62,.96) 62%, rgba(8,51,80,.94) 100%);
@@ -1103,27 +1112,40 @@
 #j-form,#j-resumen:not(:empty){padding-bottom:14px}
 </style>
 </head>
-<body>
+<body class="en-acceso">
 
 <!-- LOGIN -->
-<div id="login-overlay">
+<div id="login-overlay" role="region" aria-label="Acceso de choferes">
     <div class="login-box">
-        <div class="login-icon"><i class="fa-solid fa-droplet"></i></div>
-        <h2 style="margin-bottom: 8px; color: var(--primary-dark);">Bienvenido a bordo</h2>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Ingresa tu código de chofer para comenzar la ruta.</p>
-        <div id="debug-error-login" class="debug-error-box"></div>
-        <form id="form-login">
-            <div class="input-group" style="text-align: left;">
-                <label>Código de Chofer</label>
-                <input type="text" id="input-codigo" placeholder="Ej: FOTÓN 1" required style="text-transform: uppercase;" autocomplete="username">
-            </div>
-            <button type="submit" class="btn-primary" id="btn-login-submit">
-                <i class="fa-solid fa-arrow-right-to-bracket"></i> Iniciar Sesión
+        <div class="acceso-marca">
+            <img src="./chofer-192.png" alt="" width="54">
+            <div><h1>Aqua Vita</h1><span>Chofer</span></div>
+            <button class="instalar-chofer" type="button" hidden>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Instalar app
             </button>
-        </form>
-        <div class="login-hint"><i class="fa-solid fa-shield-halved"></i> Aqua Vita · Distribución inteligente</div>
+        </div>
+        <section class="acceso-cuerpo">
+            <div class="acceso-titulo">
+                <h2>Choferes en ruta</h2>
+                <button type="button" id="abrir-acceso" aria-expanded="false" aria-controls="form-login" hidden>Acceder con código</button>
+            </div>
+            <div id="debug-error-login" class="debug-error-box" role="alert"></div>
+            <form id="form-login" method="post">
+                <label for="input-codigo">Código de chofer</label>
+                <div class="acceso-fila">
+                    <input type="password" id="input-codigo" placeholder="Ingresa tu código" required autocomplete="current-password" spellcheck="false">
+                    <button type="submit" id="btn-login-submit">Entrar</button>
+                </div>
+            </form>
+            <div id="rutas-publicas" aria-live="polite"><p>Consultando rutas…</p></div>
+        </section>
     </div>
 </div>
+<dialog id="ayuda-instalar" aria-labelledby="titulo-instalar">
+    <h2 id="titulo-instalar">Instalar Chofer</h2>
+    <p id="pasos-instalar"></p>
+    <form method="dialog"><button type="submit">Entendido</button></form>
+</dialog>
 
 <!-- MODAL CLIENTE NUEVO -->
 <div id="modal-flujo-cliente" class="modal-overlay">
@@ -1338,6 +1360,7 @@
 
     <!-- ============ MI RUTA ============ -->
     <div id="screen-ruta" class="screen active">
+        <button type="button" class="instalar-chofer" hidden>Instalar app de Chofer</button>
 <button id="j-aviso" hidden type="button" onclick="abrirPendiente()" style="width:100%;background:#fff2ce;color:#713c06;font-weight:bold;padding:14px;border:1px solid #e8b854;border-radius:12px;margin:8px 0"></button>
 <details hidden style="padding:12px;background:white;border-radius:12px;margin-bottom:12px"><summary style="font-weight:700;color:#075985">Nota de carga de hoy</summary><div id="j-ruta"></div><button type="button" class="reporte-final-link" onclick="actualizarNotaRuta()">Actualizar nota</button></details>
         <details id="notas-ruta" style="background:#e0f2fe;color:#075985;padding:12px;margin-bottom:12px;border-radius:12px" hidden>
@@ -2366,7 +2389,7 @@ async function inicializarSesion() {
     localStorage.removeItem('chofer_codigo');
     const {data}=await supabaseClient.auth.getSession();
     if(data.session) await procesarLogin('',true);
-    else document.getElementById('login-overlay').style.display='flex';
+    else window.choferPwa?.mostrarRutas();
 }
 
 async function extraerMensajeEdgeError(error) {
@@ -2420,6 +2443,9 @@ async function procesarLogin(codigo, esAutomatico = false) {
         const data={chofer:perfil};
         datosChoferLogueado = data.chofer;
         localStorage.removeItem('chofer_codigo');
+        document.getElementById('form-login').reset();
+        document.body.classList.remove('en-acceso');
+        window.choferPwa?.detenerRutas();
         document.getElementById('login-overlay').style.display = 'none';
         document.getElementById('driver-status-label').innerHTML = `<i class="fa-solid fa-user-check"></i> ${esc(datosChoferLogueado.nombre)}`;
         document.getElementById('btn-logout').style.display = 'flex';
@@ -2441,8 +2467,11 @@ async function procesarLogin(codigo, esAutomatico = false) {
         await cargarBotellonesRechazadosChofer();
         suscribirRealtime();
     } catch (err) {
-        await supabaseClient.auth.signOut();
+        datosChoferLogueado=null;
+        document.body.classList.add('en-acceso');
         document.getElementById('login-overlay').style.display='flex';
+        window.choferPwa?.mostrarRutas();
+        await supabaseClient.auth.signOut();
         console.error('Login error:', err.message);
         if (esAutomatico) {
             document.getElementById('login-overlay').style.display = 'flex';
@@ -2456,7 +2485,7 @@ async function procesarLogin(codigo, esAutomatico = false) {
         }
     } finally {
         btnSubmit.disabled = false;
-        if (!esAutomatico) btnSubmit.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Iniciar Sesión';
+        if (!esAutomatico) btnSubmit.textContent = 'Entrar';
     }
 }
 
@@ -6474,10 +6503,10 @@ function renderBotellonesRechazadosChofer() {
 // INIT
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
-    inicializarSesion();
+    inicializarSesion().catch(() => window.choferPwa?.mostrarRutas());
     document.getElementById('form-login').addEventListener('submit', (e) => {
         e.preventDefault();
-        procesarLogin(document.getElementById('input-codigo').value.trim());
+        if (!document.getElementById('btn-login-submit').disabled) procesarLogin(document.getElementById('input-codigo').value.trim());
     });
     setModoAuto();
     actualizarPreviewEnvases();

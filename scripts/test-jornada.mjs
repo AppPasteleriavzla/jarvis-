@@ -6,6 +6,21 @@ const leer = p => fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html = leer('Chofer (8).html');
 const panel = leer('index.html');
 assert.equal(panel,leer('AguaPanel (9).html'));
+for(const file of ['chofer-pwa.js','chofer-sw.js'])new vm.Script(leer(file));
+const manifiesto=JSON.parse(leer('chofer.webmanifest'));
+assert.equal(manifiesto.start_url,'./Chofer.html');
+assert.equal(manifiesto.scope,manifiesto.start_url);
+assert.equal(manifiesto.id,manifiesto.start_url);
+assert.equal(manifiesto.display,'standalone');
+assert.deepEqual(JSON.parse(leer('chofer-local.webmanifest')),
+    JSON.parse(leer('chofer.webmanifest').replaceAll('Chofer.html','Chofer%20(8).html')));
+for(const size of [180,192,512]){
+    const png=fs.readFileSync(new URL('../chofer-'+size+'.png',import.meta.url));
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+}
+assert.match(html,/id="abrir-acceso"/);
+assert.match(html,/rel="manifest" href=".\/chofer.webmanifest"/);
 for (const pagina of [html,panel]) {
     for (const m of pagina.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) new vm.Script(m[1]);
 }

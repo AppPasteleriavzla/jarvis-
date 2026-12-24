@@ -273,4 +273,58 @@ await corregir(20,30);
 await corregir(30,20);
 assert.equal((await db.query('select count(*)::int as n from aq_correcciones_flota')).rows[0].n,3);
 console.log('Propietario, permisos, saldo en cero, despacho de 20 y corrección posterior OK');
+const rutas=fs.readFileSync('choferes_en_ruta.sql','utf8');
+await db.exec(`
+  alter table choferes add column activo boolean default true, add column codigo text;
+  update flota set estado='cerrada';
+  insert into choferes values
+    ('${id(201)}','José Pérez',true,'SECRETO'),
+    ('${id(202)}','Baja',false,'2'),
+    ('${id(203)}','Prueba',true,'PRUEBA'),
+    ('${id(204)}','Sin ruta',true,'4');
+  insert into flota values
+    ('${id(211)}','A','${id(201)}','ruta'),('${id(212)}','B','${id(201)}','ruta'),
+    ('${id(213)}','C','${id(202)}','ruta'),('${id(214)}','D','${id(203)}','ruta'),
+    ('${id(215)}','E','${id(204)}','cerrada');
+`);
+await db.exec(rutas);
+await db.exec(rutas);
+await db.exec('set role anon');
+const leerRutas=async()=>(await db.query('select * from rpc_choferes_en_ruta()')).rows;
+assert.deepEqual(await leerRutas(),[{nombre:'Chofer'},{nombre:'José P.'}]);
+await assert.rejects(db.query('select codigo from choferes'),/permission denied/);
+const login=new JSDOM(fs.readFileSync('Chofer (8).html','utf8'),{
+    runScripts:'outside-only',pretendToBeVisual:true,url:'https://example.test/App/Chofer.html'
+}).window;
+let conectados=await leerRutas();
+Object.assign(login,{
+    matchMedia:()=>({matches:false}),supabase:{},
+    supabaseClient:{rpc:nombre=>({abortSignal:async()=>nombre==='rpc_choferes_en_ruta'?{data:conectados}:{error:true}})}
+});
+login.eval(fs.readFileSync('chofer-pwa.js','utf8'));
+const acceso=selector=>login.document.querySelector(selector);
+login.choferPwa.mostrarRutas();
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(login.document.querySelectorAll('#rutas-publicas li').length,2);
+assert.ok(!acceso('#login-overlay .instalar-chofer').hidden);
+let instalo=false;
+login.dispatchEvent(Object.assign(new login.Event('beforeinstallprompt',{cancelable:true}),{prompt:()=>{instalo=true}}));
+acceso('#login-overlay .instalar-chofer').click();
+assert.ok(instalo);
+await db.exec("reset role; update flota set estado='cerrada'; set role anon");
+conectados=await leerRutas();
+assert.deepEqual(conectados,[]);
+login.document.dispatchEvent(new login.Event('visibilitychange'));
+await new Promise(resolve=>setImmediate(resolve));
+assert.match(acceso('#rutas-publicas').textContent,/No hay choferes/);
+conectados=null;
+login.document.dispatchEvent(new login.Event('visibilitychange'));
+await new Promise(resolve=>setImmediate(resolve));
+assert.match(acceso('#rutas-publicas').textContent,/Puedes acceder/);
+acceso('#abrir-acceso').click();
+assert.equal(login.document.activeElement,acceso('#input-codigo'));
+assert.equal(acceso('#input-codigo').type,'password');
+login.choferPwa.detenerRutas();
+login.close();
+console.log('Rutas públicas sin duplicados, sin códigos y sin acceso anónimo a tablas OK');
 await db.close();
