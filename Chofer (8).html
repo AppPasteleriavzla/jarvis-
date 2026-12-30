@@ -430,7 +430,12 @@
         #abrir-acceso { flex:none; max-width:58%; }
         #form-login { padding:0 0 18px; text-align:left; }
         #form-login label { display:block; font-size:.82rem; font-weight:700; margin-bottom:6px; }
-        #input-codigo { min-width:0; flex:1; border:1px solid #91adbf; border-radius:12px; padding:12px; font:inherit; font-size:16px; }
+        .campo-codigo { position:relative; min-width:0; flex:1; display:flex; }
+        #input-codigo { width:100%; min-width:0; flex:1; border:1px solid #91adbf; border-radius:12px; padding:12px 46px 12px 12px; font:inherit; font-size:16px; }
+        .login-box #btn-ver-codigo { position:absolute; top:50%; right:4px; transform:translateY(-50%); width:40px; min-height:40px; padding:0; display:grid; place-items:center; background:transparent; color:#475569; border-radius:9px; }
+        .login-box #btn-ver-codigo:hover { background:#e2e8f0; color:#0f172a; }
+        .login-box #btn-ver-codigo svg { display:block; }
+        .login-box #btn-ver-codigo svg[hidden] { display:none; }
         #btn-login-submit:disabled { opacity:.6; }
         #rutas-publicas { border-top:1px solid var(--border); }
         #rutas-publicas ul { max-height:42vh; overflow:auto; }
@@ -1133,7 +1138,13 @@
             <form id="form-login" method="post">
                 <label for="input-codigo">Código de chofer</label>
                 <div class="acceso-fila">
-                    <input type="password" id="input-codigo" placeholder="Ingresa tu código" required autocomplete="current-password" spellcheck="false">
+                    <div class="campo-codigo">
+                        <input type="password" id="input-codigo" placeholder="Ingresa tu código" required autocomplete="current-password" spellcheck="false">
+                        <button type="button" id="btn-ver-codigo" aria-label="Mostrar código" aria-pressed="false" title="Mostrar código">
+                            <svg class="icono-ojo-abierto" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="icono-ojo-cerrado" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+                        </button>
+                    </div>
                     <button type="submit" id="btn-login-submit">Entrar</button>
                 </div>
             </form>
@@ -2377,7 +2388,7 @@ function switchScreen(name, navEl) {
     if (name === 'ruta') { actualizarNotaRuta(); buscarRutaActiva(); cargarClientesDeRuta().then(() => cargarPedidosDeRuta()); cargarSolicitudesChofer(); }
     if (name === 'historial') { fetchHistorialVentasChofer(); cargarBotellonesRechazadosChofer(); }
     if (name === 'clientes') renderDirectorioGPS();
-    if (name === 'vender') { renderCatalogoProductos(); actualizarNotaRuta(); }
+    if (name === 'vender') { renderCatalogoProductos(); actualizarNotaRuta(); buscarRutaActiva(); }
     if (name === 'gastos') { cargarGastosChofer(); cargarCajaChicaChofer(); }
     if (name === 'prestamos') cargarPrestamosChofer();
 }
@@ -2588,6 +2599,53 @@ function getUbicacionPromise() {
     });
 }
 
+function nombreProductoPorId(id) {
+    const pid = String(id || '');
+    return productosGlobal.find(x => String(x.id) === pid)?.nombre
+        || stockCamion[pid]?.nombre
+        || null;
+}
+
+function formatearErrorVenta(mensaje) {
+    const raw = String(mensaje || 'No se pudo guardar');
+    const matchStock = raw.match(/stock insuficiente para producto\s+([0-9a-f-]{36})/i);
+    if (matchStock) {
+        const nombre = nombreProductoPorId(matchStock[1]);
+        const etiqueta = nombre ? `"${nombre}"` : `el producto (${matchStock[1]})`;
+        return `Stock insuficiente para ${etiqueta}. Se actualizó tu inventario; revisa tu Historial por si esta venta ya se registró.`;
+    }
+    return raw.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (uuid) => {
+        const nombre = nombreProductoPorId(uuid);
+        return nombre ? `"${nombre}"` : uuid;
+    });
+}
+
+function ajustarCarritoAlStock() {
+    if (ventaEnProceso) return [];
+    const ajustados = [];
+    Object.keys(carritoVenta).forEach(pid => {
+        const disponible = Math.max(0, Number(stockCamion[pid]?.cantidad_actual ?? 0));
+        const actual = Number(carritoVenta[pid] || 0);
+        if (actual <= 0 || disponible <= 0) {
+            const nombre = nombreProductoPorId(pid) || 'Producto';
+            if (actual > 0) ajustados.push(`${nombre} (agotado)`);
+            delete carritoVenta[pid];
+            delete preciosVenta[pid];
+            if (typeof promosSeis !== 'undefined') promosSeis.delete(String(pid));
+        } else if (actual > disponible) {
+            const nombre = nombreProductoPorId(pid) || 'Producto';
+            carritoVenta[pid] = disponible;
+            quitarPromo(pid);
+            ajustados.push(`${nombre} (ajustado a ${disponible})`);
+        }
+    });
+    if (ajustados.length) {
+        actualizarEnvasesWrapper();
+        toast(`Stock actualizado: ${ajustados.join(', ')}.`, 'warning', 5500);
+    }
+    return ajustados;
+}
+
 // ============================================
 // RUTA ACTIVA
 // ============================================
@@ -2612,10 +2670,11 @@ async function buscarRutaActiva() {
             unidadSeleccionadaId = data.id;
             unidadActual = data;
 
-            const { data: stock } = await supabaseClient
+            const { data: stock, error: errStock } = await supabaseClient
                 .from('flota_stock')
                 .select('producto_id, cantidad_actual, cantidad_inicial, productos(nombre, categoria, requiere_envase, stock_minimo)')
                 .eq('flota_id', data.id);
+            if (errStock) throw errStock;
 
             stockCamion = {};
             (stock || []).forEach(s => {
@@ -2628,6 +2687,7 @@ async function buscarRutaActiva() {
                     stock_minimo: s.productos?.stock_minimo ?? 0
                 };
             });
+            ajustarCarritoAlStock();
 
             alerta.style.display = 'none';
             cardCamion.style.display = 'block';
@@ -3678,51 +3738,28 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
 
         toast(`${estado} • ${fmtBs(data.total || totalCarrito)}${vacios > 0 ? ` • ${vacios} vacíos` : ''}`, 'success');
 
-        if (pedidoId) await marcarPedidoEntregado(pedidoId, esEntregado ? 'Entregado' : 'No entregado');
+        const updatesEntrega = construirActualizacionesEntrega(items, esEntregado);
+        const llevaComisionMayorista = updatesEntrega.some(u => u.comision_unitaria != null);
 
-        // ── GUARDAR PRECIO BASE Y COMISIÓN MAYORISTA EN EL DETALLE ──
-        let llevaComisionMayorista = false;
-        try {
-            const updatesEntrega = construirActualizacionesEntrega(items, esEntregado);
-            llevaComisionMayorista = updatesEntrega.some(u => u.comision_unitaria != null);
-
-            if (updatesEntrega.length) {
-                const hace60s = new Date(Date.now() - 60000).toISOString();
-                const { data: ultimaEntrega } = await supabaseClient
-                    .from('entregas')
-                    .select('id')
-                    .eq('flota_id', unidadSeleccionadaId)
-                    .gte('created_at', hace60s)
-                    .order('created_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-
-                if (ultimaEntrega?.id) {
-                    await Promise.all(updatesEntrega.map(u => {
-                        const { producto_id, ...campos } = u;
-                        return supabaseClient.from('entregas_detalles')
-                            .update(campos)
-                            .eq('entrega_id', ultimaEntrega.id)
-                            .eq('producto_id', producto_id);
-                    }));
-                } else if (llevaComisionMayorista) {
-                    toast('La venta se guardó, pero no se pudo ubicar el detalle para guardar la comisión mayorista. Avisa al administrador.', 'warning', 6000);
+        // Limpiar carrito y descontar stock local apenas el servidor confirma la venta,
+        // para evitar reintentos duplicados si se corta la red en pasos secundarios.
+        if (esEntregado) {
+            items.forEach(it => {
+                if (stockCamion[it.producto_id]) {
+                    stockCamion[it.producto_id].cantidad_actual = Math.max(
+                        0,
+                        Number(stockCamion[it.producto_id].cantidad_actual || 0) - Number(it.cantidad || 0)
+                    );
                 }
-            }
-        } catch (errBase) {
-            console.warn('No se pudo guardar precio_base/comisión mayorista (¿ejecutaste la migración?):', errBase?.message);
-            if (llevaComisionMayorista) {
-                toast('La venta se guardó, pero no se pudo guardar la comisión mayorista. Avisa al administrador.', 'warning', 6000);
-            }
+            });
         }
-        // ────────────────────────────────────────────────────────────
-
         document.getElementById('form-venta-chofer').reset();
         document.getElementById('venta-efectivo-recibido').value = '';
         document.getElementById('venta-vuelto').className = 'efectivo-vuelto';
         document.getElementById('venta-vuelto').innerText = 'Vuelto: Bs. 0.00';
         carritoVenta = {};
         preciosVenta = {};
+        if (typeof promosSeis !== 'undefined') promosSeis.clear();
         clientePreciosId = null;
         clienteSeleccionadoActual = null;
         ultimoClienteDetectadoId = null;
@@ -3738,6 +3775,52 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         actualizarEnvasesWrapper();
         renderCatalogoProductos();
 
+        if (pedidoId) {
+            try {
+                await marcarPedidoEntregado(pedidoId, esEntregado ? 'Entregado' : 'No entregado');
+            } catch (errPed) {
+                console.warn('Venta guardada, pero no se pudo actualizar el pedido:', errPed?.message || errPed);
+                toast('La venta se guardó, pero no se pudo actualizar el estado del pedido. Revisa tu ruta.', 'warning', 6000);
+            }
+        }
+
+        // ── GUARDAR PRECIO BASE Y COMISIÓN MAYORISTA EN EL DETALLE ──
+        try {
+            if (updatesEntrega.length) {
+                let entregaId = data.entrega_id || null;
+                if (!entregaId) {
+                    const hace60s = new Date(Date.now() - 60000).toISOString();
+                    const { data: ultimaEntrega } = await supabaseClient
+                        .from('entregas')
+                        .select('id')
+                        .eq('flota_id', unidadSeleccionadaId)
+                        .gte('created_at', hace60s)
+                        .order('created_at', { ascending: false })
+                        .limit(1)
+                        .maybeSingle();
+                    entregaId = ultimaEntrega?.id || null;
+                }
+
+                if (entregaId) {
+                    await Promise.all(updatesEntrega.map(u => {
+                        const { producto_id, ...campos } = u;
+                        return supabaseClient.from('entregas_detalles')
+                            .update(campos)
+                            .eq('entrega_id', entregaId)
+                            .eq('producto_id', producto_id);
+                    }));
+                } else if (llevaComisionMayorista) {
+                    toast('La venta se guardó, pero no se pudo ubicar el detalle para guardar la comisión mayorista. Avisa al administrador.', 'warning', 6000);
+                }
+            }
+        } catch (errBase) {
+            console.warn('No se pudo guardar precio_base/comisión mayorista (¿ejecutaste la migración?):', errBase?.message);
+            if (llevaComisionMayorista) {
+                toast('La venta se guardó, pero no se pudo guardar la comisión mayorista. Avisa al administrador.', 'warning', 6000);
+            }
+        }
+        // ────────────────────────────────────────────────────────────
+
         await Promise.all([
             buscarRutaActiva(),
             cargarNotasRuta(),
@@ -3749,13 +3832,17 @@ async function registrarVentaFinal(nombreCliente, lat, lng, referencia, omitirCo
         switchScreen('ruta', document.querySelectorAll('.nav-item')[0]);
     } catch (err) {
         console.error(err);
-        const msg = err?.message || 'No se pudo guardar';
+        const rawMsg = err?.message || 'No se pudo guardar';
+        const msg = formatearErrorVenta(rawMsg);
         if (debug) {
             debug.innerHTML = `<strong>Error:</strong><br>${esc(msg)}`;
             debug.style.display = 'block';
             debug.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-        toast(`No se pudo completar la venta: ${msg}`, 'error', 6000);
+        toast(`No se pudo completar la venta: ${msg}`, 'error', 6500);
+        if (unidadSeleccionadaId && /stock insuficiente/i.test(rawMsg)) {
+            buscarRutaActiva().catch(() => {});
+        }
     } finally {
         ventaEnProceso = false;
         btn.disabled = false;
@@ -6502,8 +6589,41 @@ function renderBotellonesRechazadosChofer() {
 // ============================================
 // INIT
 // ============================================
+function establecerVisibilidadCodigo(visible) {
+    const input = document.getElementById('input-codigo');
+    const btn = document.getElementById('btn-ver-codigo');
+    if (!input || !btn) return;
+    input.type = visible ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(visible));
+    const etiqueta = visible ? 'Ocultar código' : 'Mostrar código';
+    btn.setAttribute('aria-label', etiqueta);
+    btn.title = etiqueta;
+    const ojoAbierto = btn.querySelector('.icono-ojo-abierto');
+    const ojoCerrado = btn.querySelector('.icono-ojo-cerrado');
+    if (ojoAbierto) {
+        if (visible) ojoAbierto.setAttribute('hidden', '');
+        else ojoAbierto.removeAttribute('hidden');
+    }
+    if (ojoCerrado) {
+        if (visible) ojoCerrado.removeAttribute('hidden');
+        else ojoCerrado.setAttribute('hidden', '');
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     inicializarSesion().catch(() => window.choferPwa?.mostrarRutas());
+    const btnVerCodigo = document.getElementById('btn-ver-codigo');
+    if (btnVerCodigo) {
+        btnVerCodigo.addEventListener('click', () => {
+            const input = document.getElementById('input-codigo');
+            if (!input) return;
+            establecerVisibilidadCodigo(input.type === 'password');
+            input.focus();
+        });
+    }
+    document.getElementById('form-login').addEventListener('reset', () => {
+        establecerVisibilidadCodigo(false);
+    });
     document.getElementById('form-login').addEventListener('submit', (e) => {
         e.preventDefault();
         if (!document.getElementById('btn-login-submit').disabled) procesarLogin(document.getElementById('input-codigo').value.trim());
