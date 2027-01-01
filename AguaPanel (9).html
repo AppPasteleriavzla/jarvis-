@@ -225,7 +225,8 @@
         .producto-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; box-shadow: var(--shadow-sm); display: flex; gap: 10px; align-items: flex-start; transition: all 0.2s; }
         .producto-card.stock-bajo { border-left: 4px solid var(--warning); }
         .producto-card.sin-stock { border-left: 4px solid var(--danger); opacity: 0.85; }
-        .reorder-col { display: flex; flex-direction: column; gap: 3px; align-self: center; flex-shrink: 0; }
+        .reorder-col { display: flex; flex-direction: column; gap: 2px; align-items: center; align-self: center; flex-shrink: 0; }
+        .reorder-pos { font-size: 0.58rem; font-weight: 800; color: var(--text-muted); line-height: 1; }
         .reorder-btn { width: 24px; height: 22px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text-muted); border-radius: 6px; cursor: pointer; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; padding: 0; }
         .reorder-btn:active { background: var(--primary-light); color: var(--primary); }
         .reorder-btn:disabled { opacity: 0.3; cursor: not-allowed; }
@@ -948,7 +949,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                         <div class="input-group" style="flex: 1;"><label>Costo (Bs) *</label><input type="number" step="0.1" id="prod-costo" placeholder="0.00" required></div>
                         <div class="input-group" style="flex: 1;"><label>Precio Venta (Bs) *</label><input type="number" step="0.1" id="prod-precio" placeholder="0.00" required></div>
                     </div>
-        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. En blanco se conserva la comisión configurada.</small></div>
+        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. Si manejas comisión o transporte fijo por paquete (ej. móviles Santa Cruz), déjalo vacío y llena «Comisión (Bs)».</small></div>
                     <div class="input-group">
                         <label>Precio Mayorista (Bs) <span style="color: var(--purple); font-weight: 800;">⭐ OPCIONAL</span></label>
                         <input type="number" step="0.1" id="prod-precio-mayorista" placeholder="Dejar vacío si no aplica">
@@ -979,6 +980,11 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
                         <label for="prod-requiere-envase" style="margin: 0; cursor: pointer;">🔄 Requiere envase retornable</label>
                     </div>
                     <div class="input-group"><label>Descripción</label><textarea id="prod-descripcion" placeholder="Opcional"></textarea></div>
+                    <div class="input-group">
+                        <label>Posición en la lista</label>
+                        <select id="prod-posicion-despues"><option value="">Al final (por defecto)</option></select>
+                        <small>Elige dónde aparecerá el producto en Productos y en la app del Chofer (ej. justo después de Sachet S-30).</small>
+                    </div>
                     <button type="submit" class="btn-primary btn-secondary"><i class="fa-solid fa-save"></i> Guardar Producto</button>
                 </form>
             </div>
@@ -1877,7 +1883,7 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             <div class="input-group" style="flex: 1;"><label>Costo (Bs)</label><input type="number" step="0.1" id="edit-prod-costo"></div>
             <div class="input-group" style="flex: 1;"><label>Precio (Bs)</label><input type="number" step="0.1" id="edit-prod-precio"></div>
         </div>
-        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="edit-prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. En blanco se conserva la comisión configurada.</small></div>
+        <div class="input-group"><label>Precio de fábrica (Bs)</label><input type="number" min="0" step="0.01" id="edit-prod-fabrica" placeholder="Sin configurar"><small>En nuevas ventas, la comisión por unidad será el precio cobrado menos este importe. Si manejas comisión o transporte fijo por paquete (ej. móviles Santa Cruz), déjalo vacío y llena «Comisión (Bs)».</small></div>
         <div class="input-group">
             <label>Precio Mayorista (Bs) <span style="color: var(--purple); font-weight: 800;">⭐ OPCIONAL</span></label>
             <input type="number" step="0.1" id="edit-prod-precio-mayorista" placeholder="Dejar vacío si no aplica">
@@ -1911,6 +1917,11 @@ main,.screen,.form-card,.kpi-card{min-width:0}main img{max-width:100%}.aq-histor
             <label for="edit-prod-activo" style="margin: 0; cursor: pointer;">✅ Producto activo</label>
         </div>
         <div class="input-group"><label>Descripción</label><textarea id="edit-prod-descripcion"></textarea></div>
+        <div class="input-group">
+            <label>Mover en la lista</label>
+            <select id="edit-prod-posicion-despues"><option value="">No cambiar posición</option></select>
+            <small>Te permite ubicar este producto directamente después de otro, sin pulsar la flecha varias veces.</small>
+        </div>
         <button class="btn-solid btn-solid-green" onclick="guardarEdicionProducto()"><i class="fa-solid fa-floppy-disk"></i> Guardar Cambios</button>
     </div>
 </div>
@@ -2637,6 +2648,7 @@ async function cargarProductos() {
         renderProductos();
         llenarSelectsProductos();
         llenarSelectsProductosPedido();
+        llenarSelectPosicion('prod-posicion-despues', null, 'Al final (por defecto)');
     } catch (e) { console.error(e); }
 }
 
@@ -2671,6 +2683,7 @@ function renderProductos() {
         const reorderUI = hayFiltro ? '' : `
             <div class="reorder-col">
                 <button class="reorder-btn" onclick="moverProducto('${p.id}', -1)" ${!puedeSubir ? 'disabled' : ''} title="Subir"><i class="fa-solid fa-chevron-up"></i></button>
+                <span class="reorder-pos">#${realIdx + 1}</span>
                 <button class="reorder-btn" onclick="moverProducto('${p.id}', 1)" ${!puedeBajar ? 'disabled' : ''} title="Bajar"><i class="fa-solid fa-chevron-down"></i></button>
             </div>`;
 
@@ -2725,6 +2738,52 @@ async function moverProducto(id, direccion) {
     } catch (e) { alert('Error: ' + e.message); }
 }
 
+function llenarSelectPosicion(selectId, excluirId, textoDefecto) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prev = sel.value;
+    const opts = [`<option value="">${esc(textoDefecto)}</option>`, `<option value="__INICIO__">Al inicio (posición #1)</option>`];
+    productosGlobal.forEach((p, idx) => {
+        if (excluirId && String(p.id) === String(excluirId)) return;
+        opts.push(`<option value="${esc(p.id)}">Después de: #${idx + 1} ${esc(p.nombre)}</option>`);
+    });
+    sel.innerHTML = opts.join('');
+    if (!excluirId && prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+
+async function colocarProductoEnPosicion(productoId, targetValue) {
+    if (!productoId || !targetValue) return true;
+    const { data: lista, error } = await supabaseClient.from('productos')
+        .select('id')
+        .order('orden', { ascending: true })
+        .order('nombre');
+    if (error || !Array.isArray(lista) || !lista.length) return false;
+
+    const actualIdx = lista.findIndex(x => String(x.id) === String(productoId));
+    if (actualIdx === -1) return false;
+
+    let targetIdx = actualIdx;
+    if (targetValue === '__INICIO__') {
+        targetIdx = 0;
+    } else {
+        const anchorIdx = lista.findIndex(x => String(x.id) === String(targetValue));
+        if (anchorIdx === -1) return false;
+        targetIdx = actualIdx <= anchorIdx ? anchorIdx : anchorIdx + 1;
+    }
+
+    const pasos = Math.abs(targetIdx - actualIdx);
+    const direccion = targetIdx < actualIdx ? -1 : 1;
+    for (let i = 0; i < pasos; i++) {
+        const { data: res, error: errMove } = await supabaseClient.rpc('rpc_mover_producto', {
+            p_producto_id: productoId,
+            p_direccion: direccion
+        });
+        if (errMove || !res?.success) return false;
+        if (!res.moved) break;
+    }
+    return true;
+}
+
 function esErrorColumna(error, columna) {
     if (!error) return false;
     const msg = String(error.message || '');
@@ -2734,16 +2793,16 @@ function esErrorColumna(error, columna) {
 
 async function guardarProductoConCamposNuevos(payload, id = null) {
     const ejecutar = (data) => id
-        ? supabaseClient.from('productos').update(data).eq('id', id)
-        : supabaseClient.from('productos').insert([data]);
+        ? supabaseClient.from('productos').update(data).eq('id', id).select('id').maybeSingle()
+        : supabaseClient.from('productos').insert([data]).select('id').maybeSingle();
 
     const data = { ...payload };
-    let { error } = await ejecutar(data);
+    let { data: guardado, error } = await ejecutar(data);
 
     if (error && esErrorColumna(error, 'precio_especial')) {
         // Compatibilidad: si aún no se ejecutó la migración, guardar el resto del producto.
         delete data.precio_especial;
-        ({ error } = await ejecutar(data));
+        ({ data: guardado, error } = await ejecutar(data));
         if (!error) {
             alert('⚠️ El producto se guardó, pero el Precio Especial no se guardó porque falta la columna en Supabase. Ejecuta el archivo migracion_precio_especial.sql en el SQL Editor de Supabase y vuelve a intentarlo.');
         }
@@ -2752,13 +2811,14 @@ async function guardarProductoConCamposNuevos(payload, id = null) {
     if (error && esErrorColumna(error, 'comision_mayorista')) {
         // Compatibilidad: si aún no se ejecutó la migración, guardar el resto del producto.
         delete data.comision_mayorista;
-        ({ error } = await ejecutar(data));
+        ({ data: guardado, error } = await ejecutar(data));
         if (!error) {
             alert('⚠️ El producto se guardó, pero la Comisión Mayorista no se guardó porque falta la columna en Supabase. Ejecuta el archivo migracion_comision_mayorista.sql en el SQL Editor de Supabase y vuelve a intentarlo.');
         }
     }
 
     if (error) throw error;
+    return guardado?.id || id || null;
 }
 
 document.getElementById('form-producto').addEventListener('submit', async (e) => {
@@ -2787,10 +2847,22 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
             descripcion: document.getElementById('prod-descripcion').value.trim() || null,
             activo: true
         };
-        await guardarProductoConCamposNuevos(payload);
-        alert('✅ Producto registrado');
+        const posicionDestino = document.getElementById('prod-posicion-despues')?.value || '';
+        const nuevoId = await guardarProductoConCamposNuevos(payload);
+        let movidoOk = true;
+        if (posicionDestino) {
+            let targetId = nuevoId;
+            if (!targetId) {
+                const { data: recien } = await supabaseClient.from('productos')
+                    .select('id').eq('nombre', payload.nombre)
+                    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+                targetId = recien?.id || null;
+            }
+            movidoOk = await colocarProductoEnPosicion(targetId, posicionDestino);
+        }
+        alert(movidoOk ? '✅ Producto registrado' : '✅ Producto registrado, pero no se pudo mover a la posición elegida. Usa las flechas ▲/▼.');
         e.target.reset();
-        cargarProductos();
+        await cargarProductos();
         cargarStockBajo();
     } catch (err) { alert('Error: ' + err.message); }
     finally { btn.disabled = false; }
@@ -2815,15 +2887,19 @@ function abrirEditarProducto(id) {
     document.getElementById('edit-prod-envase').checked = p.requiere_envase;
     document.getElementById('edit-prod-activo').checked = p.activo !== false;
     document.getElementById('edit-prod-descripcion').value = p.descripcion || '';
+    llenarSelectPosicion('edit-prod-posicion-despues', p.id, 'No cambiar posición');
     document.getElementById('editProductoModal').style.display = 'flex';
 }
 
 async function guardarEdicionProducto() {
     const id = document.getElementById('edit-prod-id').value;
+    const btnGuardar = document.querySelector('#editProductoModal .btn-solid-green');
+    if (btnGuardar) btnGuardar.disabled = true;
     try {
         const precioMayoristaRaw = document.getElementById('edit-prod-precio-mayorista').value.trim();
         const precioEspecialRaw = document.getElementById('edit-prod-precio-especial').value.trim();
         const comisionMayoristaRaw = document.getElementById('edit-prod-comision-mayorista').value.trim();
+        const posicionDestino = document.getElementById('edit-prod-posicion-despues')?.value || '';
         await guardarProductoConCamposNuevos({
             nombre: document.getElementById('edit-prod-nombre').value.trim(),
             categoria: document.getElementById('edit-prod-categoria').value,
@@ -2841,11 +2917,16 @@ async function guardarEdicionProducto() {
             activo: document.getElementById('edit-prod-activo').checked,
             descripcion: document.getElementById('edit-prod-descripcion').value.trim() || null
         }, id);
-        alert('✅ Producto actualizado');
+        let movidoOk = true;
+        if (posicionDestino) {
+            movidoOk = await colocarProductoEnPosicion(id, posicionDestino);
+        }
+        alert(movidoOk ? '✅ Producto actualizado' : '✅ Producto actualizado, pero no se pudo cambiar la posición. Usa las flechas ▲/▼.');
         cerrarModal('editProductoModal');
-        cargarProductos();
+        await cargarProductos();
         cargarStockBajo();
     } catch (e) { alert('Error: ' + e.message); }
+    finally { if (btnGuardar) btnGuardar.disabled = false; }
 }
 
 async function desactivarProducto(id) {
