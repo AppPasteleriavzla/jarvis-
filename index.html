@@ -2660,7 +2660,9 @@ function renderProductos() {
         const margenPct = p.costo > 0 ? ((margen / p.costo) * 100).toFixed(0) : '--';
         const tieneMayorista = p.precio_mayorista != null && p.precio_mayorista !== '';
         const tieneEspecial = p.precio_especial != null && p.precio_especial !== '';
-        const tieneComisionMayorista = tieneMayorista && p.comision_mayorista != null && p.comision_mayorista !== '';
+        const tieneFabrica = p.precio_fabrica != null && p.precio_fabrica !== '';
+        const comisionAuto = tieneFabrica ? (Number(p.precio_venta) - Number(p.precio_fabrica)) : null;
+        const tieneComisionMayorista = !tieneFabrica && tieneMayorista && p.comision_mayorista != null && p.comision_mayorista !== '';
 
         const realIdx = productosGlobal.findIndex(x => String(x.id) === String(p.id));
         const puedeSubir = realIdx > 0;
@@ -2687,11 +2689,12 @@ function renderProductos() {
                     </div>
                     <div class="producto-precios">
                         <div class="producto-precio"><span class="producto-precio-label">Costo</span><span class="producto-precio-valor">${fmtBs(p.costo || 0)}</span></div>
+                        <div class="producto-precio"><span class="producto-precio-label">Fábrica</span><span class="producto-precio-valor" style="color:${tieneFabrica ? '#0369a1' : '#b91c1c'};">${tieneFabrica ? fmtBs(p.precio_fabrica) : 'Sin configurar'}</span></div>
                         <div class="producto-precio"><span class="producto-precio-label">Venta</span><span class="producto-precio-valor">${fmtBs(p.precio_venta)}</span></div>
                         ${tieneMayorista ? `<div class="producto-precio"><span class="producto-precio-label">Mayorista${p.cantidad_minima_mayorista ? ` (a partir de ${p.cantidad_minima_mayorista})` : ''}</span><span class="producto-precio-valor mayorista">${fmtBs(p.precio_mayorista)}</span></div>` : ''}
                         ${tieneEspecial ? `<div class="producto-precio"><span class="producto-precio-label">Especial</span><span class="producto-precio-valor especial">${fmtBs(p.precio_especial)}</span></div>` : ''}
                         <div class="producto-precio"><span class="producto-precio-label">Margen</span><span class="producto-precio-valor margen">${fmtBs(margen)} (${margenPct}%)</span></div>
-                        <div class="producto-precio"><span class="producto-precio-label">Comisión</span><span class="producto-precio-valor">${fmtBs(p.comision_chofer || 0)}</span></div>
+                        <div class="producto-precio"><span class="producto-precio-label">${tieneFabrica ? 'Comisión (venta − fábrica)' : 'Comisión (fija)'}</span><span class="producto-precio-valor" style="${comisionAuto != null && comisionAuto < 0 ? 'color:#b91c1c;' : ''}">${tieneFabrica ? fmtBs(comisionAuto) : fmtBs(p.comision_chofer || 0)}</span></div>
                         ${tieneComisionMayorista ? `<div class="producto-precio"><span class="producto-precio-label">Com. mayorista</span><span class="producto-precio-valor mayorista">${fmtBs(p.comision_mayorista)}</span></div>` : ''}
                     </div>
                     <div class="producto-stock ${stockClass}">
